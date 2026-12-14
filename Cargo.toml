@@ -9,11 +9,11 @@ version = "0.1.0"
 crate-type = ["cdylib"]
 
 [dependencies]
-napi = "3.0.0"
-napi-derive = "3.0.0"
+napi = "~3.17.0"
+napi-derive = "~3.8.0"
 
 [build-dependencies]
-napi-build = "2"
+napi-build = "~2.7.0"
 
 [profile.release]
 lto = true
