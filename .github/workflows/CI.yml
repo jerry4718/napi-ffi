@@ -1,7 +1,7 @@
 name: CI
 env:
   DEBUG: napi:*
-  APP_NAME: package-template
+  APP_NAME: napi-ffi
   MACOSX_DEPLOYMENT_TARGET: '10.13'
   CARGO_INCREMENTAL: '1'
 permissions:
@@ -35,25 +35,19 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: 'pnpm'
-
+          cache: pnpm
       - name: Install
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-
       - name: Install dependencies
         run: pnpm install
-
       - name: ESLint
         run: pnpm lint
-
       - name: Cargo fmt
         run: cargo fmt -- --check
-
       - name: Clippy
         run: cargo clippy
-
   build:
     strategy:
       fail-fast: false
@@ -162,7 +156,6 @@ jobs:
           name: bindings-${{ matrix.settings.target }}
           path: '*.node'
           if-no-files-found: error
-
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         if: matrix.settings.target == 'wasm32-wasip1-threads'

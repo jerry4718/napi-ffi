@@ -87,13 +87,13 @@ function requireNative() {
   } else if (process.platform === 'android') {
     if (process.arch === 'arm64') {
       try {
-        return require('./package-template.android-arm64.node')
+        return require('./napi-ffi.android-arm64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-android-arm64')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-android-arm64/package.json').version
+        const binding = require('@mmty/napi-ffi-android-arm64')
+        const bindingPackageVersion = require('@mmty/napi-ffi-android-arm64/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -103,13 +103,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm') {
       try {
-        return require('./package-template.android-arm-eabi.node')
+        return require('./napi-ffi.android-arm-eabi.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-android-arm-eabi')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-android-arm-eabi/package.json').version
+        const binding = require('@mmty/napi-ffi-android-arm-eabi')
+        const bindingPackageVersion = require('@mmty/napi-ffi-android-arm-eabi/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -124,13 +124,13 @@ function requireNative() {
     if (process.arch === 'x64') {
       if ((process.config && process.config.variables && process.config.variables.shlib_suffix === 'dll.a') || (process.config && process.config.variables && process.config.variables.node_target_type === 'shared_library')) {
         try {
-          return require('./package-template.win32-x64-gnu.node')
+          return require('./napi-ffi.win32-x64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-win32-x64-gnu')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-win32-x64-gnu/package.json').version
+          const binding = require('@mmty/napi-ffi-win32-x64-gnu')
+          const bindingPackageVersion = require('@mmty/napi-ffi-win32-x64-gnu/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -140,13 +140,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./package-template.win32-x64-msvc.node')
+          return require('./napi-ffi.win32-x64-msvc.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-win32-x64-msvc')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-win32-x64-msvc/package.json').version
+          const binding = require('@mmty/napi-ffi-win32-x64-msvc')
+          const bindingPackageVersion = require('@mmty/napi-ffi-win32-x64-msvc/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -157,13 +157,13 @@ function requireNative() {
       }
     } else if (process.arch === 'ia32') {
       try {
-        return require('./package-template.win32-ia32-msvc.node')
+        return require('./napi-ffi.win32-ia32-msvc.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-win32-ia32-msvc')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-win32-ia32-msvc/package.json').version
+        const binding = require('@mmty/napi-ffi-win32-ia32-msvc')
+        const bindingPackageVersion = require('@mmty/napi-ffi-win32-ia32-msvc/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -173,13 +173,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm64') {
       try {
-        return require('./package-template.win32-arm64-msvc.node')
+        return require('./napi-ffi.win32-arm64-msvc.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-win32-arm64-msvc')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-win32-arm64-msvc/package.json').version
+        const binding = require('@mmty/napi-ffi-win32-arm64-msvc')
+        const bindingPackageVersion = require('@mmty/napi-ffi-win32-arm64-msvc/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -192,13 +192,13 @@ function requireNative() {
     }
   } else if (process.platform === 'darwin') {
     try {
-      return require('./package-template.darwin-universal.node')
+      return require('./napi-ffi.darwin-universal.node')
     } catch (e) {
       loadErrors.push(e)
     }
     try {
-      const binding = require('@napi-rs/package-template-pnpm-darwin-universal')
-      const bindingPackageVersion = require('@napi-rs/package-template-pnpm-darwin-universal/package.json').version
+      const binding = require('@mmty/napi-ffi-darwin-universal')
+      const bindingPackageVersion = require('@mmty/napi-ffi-darwin-universal/package.json').version
       if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
         throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
       }
@@ -208,13 +208,13 @@ function requireNative() {
     }
     if (process.arch === 'x64') {
       try {
-        return require('./package-template.darwin-x64.node')
+        return require('./napi-ffi.darwin-x64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-darwin-x64')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-darwin-x64/package.json').version
+        const binding = require('@mmty/napi-ffi-darwin-x64')
+        const bindingPackageVersion = require('@mmty/napi-ffi-darwin-x64/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -224,13 +224,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm64') {
       try {
-        return require('./package-template.darwin-arm64.node')
+        return require('./napi-ffi.darwin-arm64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-darwin-arm64')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-darwin-arm64/package.json').version
+        const binding = require('@mmty/napi-ffi-darwin-arm64')
+        const bindingPackageVersion = require('@mmty/napi-ffi-darwin-arm64/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -244,13 +244,13 @@ function requireNative() {
   } else if (process.platform === 'freebsd') {
     if (process.arch === 'x64') {
       try {
-        return require('./package-template.freebsd-x64.node')
+        return require('./napi-ffi.freebsd-x64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-freebsd-x64')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-freebsd-x64/package.json').version
+        const binding = require('@mmty/napi-ffi-freebsd-x64')
+        const bindingPackageVersion = require('@mmty/napi-ffi-freebsd-x64/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -260,13 +260,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm64') {
       try {
-        return require('./package-template.freebsd-arm64.node')
+        return require('./napi-ffi.freebsd-arm64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-freebsd-arm64')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-freebsd-arm64/package.json').version
+        const binding = require('@mmty/napi-ffi-freebsd-arm64')
+        const bindingPackageVersion = require('@mmty/napi-ffi-freebsd-arm64/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -276,13 +276,13 @@ function requireNative() {
       }
     } else if (process.arch === 'ppc64') {
       try {
-        return require('./package-template.freebsd-ppc64.node')
+        return require('./napi-ffi.freebsd-ppc64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-freebsd-ppc64')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-freebsd-ppc64/package.json').version
+        const binding = require('@mmty/napi-ffi-freebsd-ppc64')
+        const bindingPackageVersion = require('@mmty/napi-ffi-freebsd-ppc64/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -297,13 +297,13 @@ function requireNative() {
     if (process.arch === 'x64') {
       if (isMusl()) {
         try {
-          return require('./package-template.linux-x64-musl.node')
+          return require('./napi-ffi.linux-x64-musl.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-x64-musl')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-x64-musl/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-x64-musl')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-x64-musl/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -313,13 +313,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./package-template.linux-x64-gnu.node')
+          return require('./napi-ffi.linux-x64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-x64-gnu')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-x64-gnu/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-x64-gnu')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-x64-gnu/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -331,13 +331,13 @@ function requireNative() {
     } else if (process.arch === 'arm64') {
       if (isMusl()) {
         try {
-          return require('./package-template.linux-arm64-musl.node')
+          return require('./napi-ffi.linux-arm64-musl.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-arm64-musl')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-arm64-musl/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-arm64-musl')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-arm64-musl/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -347,13 +347,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./package-template.linux-arm64-gnu.node')
+          return require('./napi-ffi.linux-arm64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-arm64-gnu')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-arm64-gnu/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-arm64-gnu')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-arm64-gnu/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -365,13 +365,13 @@ function requireNative() {
     } else if (process.arch === 'arm') {
       if (isMusl()) {
         try {
-          return require('./package-template.linux-arm-musleabihf.node')
+          return require('./napi-ffi.linux-arm-musleabihf.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-arm-musleabihf')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-arm-musleabihf/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-arm-musleabihf')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-arm-musleabihf/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -381,13 +381,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./package-template.linux-arm-gnueabihf.node')
+          return require('./napi-ffi.linux-arm-gnueabihf.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-arm-gnueabihf')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-arm-gnueabihf/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-arm-gnueabihf')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-arm-gnueabihf/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -399,13 +399,13 @@ function requireNative() {
     } else if (process.arch === 'loong64') {
       if (isMusl()) {
         try {
-          return require('./package-template.linux-loong64-musl.node')
+          return require('./napi-ffi.linux-loong64-musl.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-loong64-musl')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-loong64-musl/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-loong64-musl')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-loong64-musl/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -415,13 +415,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./package-template.linux-loong64-gnu.node')
+          return require('./napi-ffi.linux-loong64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-loong64-gnu')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-loong64-gnu/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-loong64-gnu')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-loong64-gnu/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -433,13 +433,13 @@ function requireNative() {
     } else if (process.arch === 'riscv64') {
       if (isMusl()) {
         try {
-          return require('./package-template.linux-riscv64-musl.node')
+          return require('./napi-ffi.linux-riscv64-musl.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-riscv64-musl')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-riscv64-musl/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-riscv64-musl')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-riscv64-musl/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -449,13 +449,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./package-template.linux-riscv64-gnu.node')
+          return require('./napi-ffi.linux-riscv64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('@napi-rs/package-template-pnpm-linux-riscv64-gnu')
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-riscv64-gnu/package.json').version
+          const binding = require('@mmty/napi-ffi-linux-riscv64-gnu')
+          const bindingPackageVersion = require('@mmty/napi-ffi-linux-riscv64-gnu/package.json').version
           if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -466,13 +466,13 @@ function requireNative() {
       }
     } else if (process.arch === 'ppc64') {
       try {
-        return require('./package-template.linux-ppc64-gnu.node')
+        return require('./napi-ffi.linux-ppc64-gnu.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-linux-ppc64-gnu')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-ppc64-gnu/package.json').version
+        const binding = require('@mmty/napi-ffi-linux-ppc64-gnu')
+        const bindingPackageVersion = require('@mmty/napi-ffi-linux-ppc64-gnu/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -482,13 +482,13 @@ function requireNative() {
       }
     } else if (process.arch === 's390x') {
       try {
-        return require('./package-template.linux-s390x-gnu.node')
+        return require('./napi-ffi.linux-s390x-gnu.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-linux-s390x-gnu')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-linux-s390x-gnu/package.json').version
+        const binding = require('@mmty/napi-ffi-linux-s390x-gnu')
+        const bindingPackageVersion = require('@mmty/napi-ffi-linux-s390x-gnu/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -502,13 +502,13 @@ function requireNative() {
   } else if (process.platform === 'openharmony') {
     if (process.arch === 'arm64') {
       try {
-        return require('./package-template.openharmony-arm64.node')
+        return require('./napi-ffi.openharmony-arm64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-openharmony-arm64')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-openharmony-arm64/package.json').version
+        const binding = require('@mmty/napi-ffi-openharmony-arm64')
+        const bindingPackageVersion = require('@mmty/napi-ffi-openharmony-arm64/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -518,13 +518,13 @@ function requireNative() {
       }
     } else if (process.arch === 'x64') {
       try {
-        return require('./package-template.openharmony-x64.node')
+        return require('./napi-ffi.openharmony-x64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-openharmony-x64')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-openharmony-x64/package.json').version
+        const binding = require('@mmty/napi-ffi-openharmony-x64')
+        const bindingPackageVersion = require('@mmty/napi-ffi-openharmony-x64/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -534,13 +534,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm') {
       try {
-        return require('./package-template.openharmony-arm.node')
+        return require('./napi-ffi.openharmony-arm.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('@napi-rs/package-template-pnpm-openharmony-arm')
-        const bindingPackageVersion = require('@napi-rs/package-template-pnpm-openharmony-arm/package.json').version
+        const binding = require('@mmty/napi-ffi-openharmony-arm')
+        const bindingPackageVersion = require('@mmty/napi-ffi-openharmony-arm/package.json').version
         if (bindingPackageVersion !== '1.1.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -657,10 +657,10 @@ if (!nativeBinding || forceWasi) {
     let candidateError = null
     let candidateFailed = false
     try {
-      candidateError = __napiWasiResolveCandidate('./package-template.wasi.cjs', false, ['./package-template.wasm32-wasi.debug.wasm', './package-template.wasm32-wasi.wasm'])
+      candidateError = __napiWasiResolveCandidate('./napi-ffi.wasi.cjs', false, ['./napi-ffi.wasm32-wasi.debug.wasm', './napi-ffi.wasm32-wasi.wasm'])
       candidateFailed = candidateError !== null
       if (!candidateFailed) {
-        wasiBinding = require('./package-template.wasi.cjs')
+        wasiBinding = require('./napi-ffi.wasi.cjs')
         nativeBinding = wasiBinding
         __napiLoadedBindingTarget = 'wasm32-wasi'
         wasiBindingLoaded = true
@@ -678,16 +678,16 @@ if (!nativeBinding || forceWasi) {
     let candidateError = null
     let candidateFailed = false
     try {
-      candidateError = __napiWasiResolveCandidate('@napi-rs/package-template-pnpm-wasm32-wasi', true, undefined)
+      candidateError = __napiWasiResolveCandidate('@mmty/napi-ffi-wasm32-wasi', true, undefined)
       candidateFailed = candidateError !== null
       if (!candidateFailed) {
         if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          const bindingPackageVersion = require('@napi-rs/package-template-pnpm-wasm32-wasi/package.json').version
+          const bindingPackageVersion = require('@mmty/napi-ffi-wasm32-wasi/package.json').version
           if (bindingPackageVersion !== '1.1.1') {
             throw new Error(`WASI binding package version mismatch, expected 1.1.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
         }
-        wasiBinding = require('@napi-rs/package-template-pnpm-wasm32-wasi')
+        wasiBinding = require('@mmty/napi-ffi-wasm32-wasi')
         nativeBinding = wasiBinding
         __napiLoadedBindingTarget = 'wasm32-wasi'
         wasiBindingLoaded = true
@@ -835,4 +835,39 @@ function __napiStampBindingTarget(exportsObject, target) {
 // linked import resolves to `undefined`.
 module.exports.__napiBindingTarget = __napiStampBindingTarget(nativeBinding, __napiLoadedBindingTarget)
 module.exports = nativeBinding
-module.exports.plus100 = nativeBinding.plus100
+module.exports.arrayBufferFromPointer = nativeBinding.arrayBufferFromPointer
+module.exports.bufferFromPointer = nativeBinding.bufferFromPointer
+module.exports.call = nativeBinding.call
+module.exports.charIsSigned = nativeBinding.charIsSigned
+module.exports.closeLibrary = nativeBinding.closeLibrary
+module.exports.eventLoopAddress = nativeBinding.eventLoopAddress
+module.exports.FfiKind = nativeBinding.FfiKind
+module.exports.openLibrary = nativeBinding.openLibrary
+module.exports.pointerMax = nativeBinding.pointerMax
+module.exports.rawAddressOfBuffer = nativeBinding.rawAddressOfBuffer
+module.exports.readBytes = nativeBinding.readBytes
+module.exports.readCString = nativeBinding.readCString
+module.exports.readFloat32 = nativeBinding.readFloat32
+module.exports.readFloat64 = nativeBinding.readFloat64
+module.exports.readInt16 = nativeBinding.readInt16
+module.exports.readInt32 = nativeBinding.readInt32
+module.exports.readInt64 = nativeBinding.readInt64
+module.exports.readInt8 = nativeBinding.readInt8
+module.exports.readUint16 = nativeBinding.readUint16
+module.exports.readUint32 = nativeBinding.readUint32
+module.exports.readUint64 = nativeBinding.readUint64
+module.exports.readUint8 = nativeBinding.readUint8
+module.exports.registerCallback = nativeBinding.registerCallback
+module.exports.resolveSymbol = nativeBinding.resolveSymbol
+module.exports.unregisterCallback = nativeBinding.unregisterCallback
+module.exports.writeBytes = nativeBinding.writeBytes
+module.exports.writeFloat32 = nativeBinding.writeFloat32
+module.exports.writeFloat64 = nativeBinding.writeFloat64
+module.exports.writeInt16 = nativeBinding.writeInt16
+module.exports.writeInt32 = nativeBinding.writeInt32
+module.exports.writeInt64 = nativeBinding.writeInt64
+module.exports.writeInt8 = nativeBinding.writeInt8
+module.exports.writeUint16 = nativeBinding.writeUint16
+module.exports.writeUint32 = nativeBinding.writeUint32
+module.exports.writeUint64 = nativeBinding.writeUint64
+module.exports.writeUint8 = nativeBinding.writeUint8
