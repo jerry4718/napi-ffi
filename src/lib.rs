@@ -5,3 +5,4 @@ mod library;
 mod low;
 mod memory;
 mod types;
+mod suffix;

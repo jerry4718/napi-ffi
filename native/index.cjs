@@ -859,6 +859,7 @@ module.exports.readUint64 = nativeBinding.readUint64
 module.exports.readUint8 = nativeBinding.readUint8
 module.exports.registerCallback = nativeBinding.registerCallback
 module.exports.resolveSymbol = nativeBinding.resolveSymbol
+module.exports.suffix = nativeBinding.suffix
 module.exports.unregisterCallback = nativeBinding.unregisterCallback
 module.exports.writeBytes = nativeBinding.writeBytes
 module.exports.writeFloat32 = nativeBinding.writeFloat32

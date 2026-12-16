@@ -54,8 +54,7 @@ const UINTPTR_MAX = native.pointerMax()
 const POINTER_SIZE = UINTPTR_MAX <= 0xffffffffn ? 4 : 8
 const SIZE_LIMIT = POINTER_SIZE === 8 ? MAX_SAFE : 0xffffffff
 
-export const suffix: string =
-  process.platform === 'win32' ? 'dll' : process.platform === 'darwin' ? 'dylib' : 'so'
+export const suffix: string = native.suffix()
 
 function isDetachedArrayBuffer(buffer: ArrayBufferLike): boolean {
   return "detached" in buffer && buffer.detached;

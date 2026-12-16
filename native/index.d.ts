@@ -73,6 +73,8 @@ export declare function registerCallback(argTypes: Array<FfiKind>, returnType: F
 
 export declare function resolveSymbol(handle: bigint, name: string): bigint
 
+export declare function suffix(): string
+
 export declare function unregisterCallback(pointer: bigint): void
 
 export declare function writeBytes(pointer: bigint, data: Buffer): void
