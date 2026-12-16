@@ -37,7 +37,9 @@ pub(crate) fn to_u64(value: &BigInt) -> Result<u64> {
 }
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-  mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+  mutex
+    .lock()
+    .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn kind_type(kind: FfiKind) -> Type {

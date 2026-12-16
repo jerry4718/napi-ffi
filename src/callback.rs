@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::os::raw::c_void;
+use std::process;
+use std::ptr;
 use std::sync::{Arc, LazyLock, Mutex};
-use std::thread::ThreadId;
+use std::thread::{self, ThreadId};
 
 use libffi::middle::Closure;
 use napi::bindgen_prelude::*;
@@ -9,6 +11,8 @@ use napi_derive::napi;
 
 use crate::low::{self, ClosureUserdata};
 use crate::types::{build_cif, failure, lock, to_u64, FfiKind};
+
+type CallbackFunction = FunctionRef<FnArgs<(Vec<Buffer>,)>, CallbackResult>;
 
 #[napi(object)]
 pub struct CallbackResult {
@@ -18,7 +22,7 @@ pub struct CallbackResult {
 
 struct CallbackState {
   env: usize,
-  function: Mutex<Option<FunctionRef<FnArgs<(Vec<Buffer>,)>, CallbackResult>>>,
+  function: Mutex<Option<CallbackFunction>>,
   arg_kinds: Vec<FfiKind>,
   return_kind: FfiKind,
   thread_id: ThreadId,
@@ -55,9 +59,9 @@ fn dispatch_callback(
   args: &[*const c_void],
   result: &mut [u8; 8],
 ) {
-  if state.thread_id != std::thread::current().id() {
+  if state.thread_id != thread::current().id() {
     eprintln!("Callbacks can only be invoked on the system thread they were created on");
-    std::process::abort();
+    process::abort();
   }
 
   let mut slots = Vec::with_capacity(state.arg_kinds.len());
@@ -81,7 +85,7 @@ fn dispatch_callback(
     Ok(payload) => payload,
     Err(_) => {
       eprintln!("Callbacks cannot throw an exception");
-      std::process::abort();
+      process::abort();
     }
   };
 
@@ -95,25 +99,25 @@ fn dispatch_callback(
           }
           None => {
             eprintln!("Callback returned invalid value for declared FFI type");
-            std::process::abort();
+            process::abort();
           }
         }
       } else if state.return_kind != FfiKind::Void {
         eprintln!("Callback returned invalid value for declared FFI type");
-        std::process::abort();
+        process::abort();
       }
     }
     1 => {
       eprintln!("Callbacks cannot throw an exception");
-      std::process::abort();
+      process::abort();
     }
     2 => {
       eprintln!("Callbacks cannot return promises");
-      std::process::abort();
+      process::abort();
     }
     3 => {
       eprintln!("Callback returned invalid value for declared FFI type");
-      std::process::abort();
+      process::abort();
     }
     // 4 means the JavaScript callback was garbage collected: silently return a zero value.
     _ => {}
@@ -125,47 +129,47 @@ unsafe fn read_callback_argument(kind: FfiKind, pointer: *const c_void) -> [u8; 
   match kind {
     FfiKind::Void => {}
     FfiKind::Int8 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const i8) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const i8) };
       out[0] = value as u8;
     }
     FfiKind::Uint8 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const u8) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const u8) };
       out[0] = value;
     }
     FfiKind::Int16 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const i16) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const i16) };
       out[..2].copy_from_slice(&value.to_ne_bytes());
     }
     FfiKind::Uint16 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const u16) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const u16) };
       out[..2].copy_from_slice(&value.to_ne_bytes());
     }
     FfiKind::Int32 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const i32) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const i32) };
       out[..4].copy_from_slice(&value.to_ne_bytes());
     }
     FfiKind::Uint32 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const u32) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const u32) };
       out[..4].copy_from_slice(&value.to_ne_bytes());
     }
     FfiKind::Int64 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const i64) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const i64) };
       out.copy_from_slice(&value.to_ne_bytes());
     }
     FfiKind::Uint64 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const u64) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const u64) };
       out.copy_from_slice(&value.to_ne_bytes());
     }
     FfiKind::Float32 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const f32) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const f32) };
       out[..4].copy_from_slice(&value.to_ne_bytes());
     }
     FfiKind::Float64 => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const f64) };
+      let value = unsafe { ptr::read_unaligned(pointer as *const f64) };
       out.copy_from_slice(&value.to_ne_bytes());
     }
     FfiKind::Pointer => {
-      let value = unsafe { std::ptr::read_unaligned(pointer as *const *const c_void) } as usize;
+      let value = unsafe { ptr::read_unaligned(pointer as *const *const c_void) } as usize;
       let bytes = value.to_ne_bytes();
       out[..bytes.len()].copy_from_slice(&bytes);
     }
@@ -234,9 +238,9 @@ pub fn register_callback(
   return_type: FfiKind,
   callback: Function<FnArgs<(Vec<Buffer>,)>, CallbackResult>,
 ) -> Result<u64> {
-  if arg_types.iter().any(|kind| *kind == FfiKind::Void) {
+  if arg_types.contains(&FfiKind::Void) {
     return Err(Error::new(
-      napi::Status::InvalidArg,
+      Status::InvalidArg,
       "Argument type must not be 'void'",
     ));
   }
@@ -247,7 +251,7 @@ pub fn register_callback(
     function: Mutex::new(Some(function_ref)),
     arg_kinds: arg_types,
     return_kind: return_type,
-    thread_id: std::thread::current().id(),
+    thread_id: thread::current().id(),
   })));
   let userdata_ref: &'static Arc<CallbackState> = unsafe { &*userdata };
 
@@ -262,13 +266,7 @@ pub fn register_callback(
   };
   let address = (*closure.code_ptr()) as usize as u64;
 
-  lock(&CALLBACKS).insert(
-    address,
-    CallbackEntry {
-      closure,
-      userdata,
-    },
-  );
+  lock(&CALLBACKS).insert(address, CallbackEntry { closure, userdata });
   Ok(address)
 }
 

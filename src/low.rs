@@ -6,7 +6,7 @@ use std::{ptr, slice};
 
 use libffi::low as libffi_low;
 use libffi::middle::{Cif, Closure};
-use napi::Env;
+use napi::{Env, Result as NapiResult};
 
 pub(crate) trait ClosureUserdata: 'static {
   fn argument_count(&self) -> usize;
@@ -48,7 +48,7 @@ pub(crate) fn create_closure<U: ClosureUserdata>(
     .map_err(|_| "ffi_closure_alloc failed".to_string())
 }
 
-pub(crate) fn event_loop_address(env: &Env) -> napi::Result<u64> {
+pub(crate) fn event_loop_address(env: &Env) -> NapiResult<u64> {
   let raw = env.get_uv_event_loop()?;
   Ok(raw as usize as u64)
 }
