@@ -1,3 +1,10 @@
 {
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@mmty/napi-ffi": "workspace:*",
+    "@oxc-node/core": "catalog:",
+    "@types/node": "^26.6.12",
+    "ffi-rs": "catalog:",
+    "tinybench": "catalog:"
+  }
 }
