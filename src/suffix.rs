@@ -9,5 +9,5 @@ const SUFFIX: &str = "so";
 
 #[napi]
 pub fn suffix() -> String {
-    SUFFIX.to_owned()
+  SUFFIX.to_owned()
 }

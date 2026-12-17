@@ -2,6 +2,10 @@ export const buildType = process.env.BUILDTYPE || 'Debug';
 
 export const isWindows = process.platform === 'win32';
 
+export const isLinux = process.platform === 'linux';
+
+export const isSunOS = process.platform === 'sunos';
+
 export function mustCall(fn: any) {
   return fn;
 }

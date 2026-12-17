@@ -131,7 +131,8 @@
     "nodeArguments": [
       "--import",
       "@oxc-node/core/register",
-      "--expose-gc"
+      "--expose-gc",
+      "--allow-natives-syntax"
     ]
   },
   "packageManager": "pnpm@12.21.0"

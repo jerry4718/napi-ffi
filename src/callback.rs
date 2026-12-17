@@ -81,12 +81,11 @@ fn dispatch_callback(
     return;
   };
 
-  let payload = match function.call((slots,).into()) {
+  let payload = match low::call_callback(env, function, (slots,).into()) {
     Ok(payload) => payload,
-    Err(_) => {
-      eprintln!("Callbacks cannot throw an exception");
-      process::abort();
-    }
+    // Calls can be interrupted when their environment is being torn down,
+    // such as when a Worker is stopped from inside a callback.
+    Err(_) => return,
   };
 
   match payload.status {
