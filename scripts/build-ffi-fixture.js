@@ -11,8 +11,8 @@ const repoRoot = resolve(__dirname, "..");
 const zig = process.env.ZIG || 'zig'
 const libraryBaseName = 'ffi_test_library'
 
-const sourceFile = join(repoRoot, '__test__', "library", 'ffi_test_library.c')
-const fixtureBuildDir = join(repoRoot, '__test__', "library")
+const sourceFile = join(repoRoot, '__test__', "common", 'ffi_test_library.c')
+const fixtureBuildDir = join(repoRoot, '__test__', "common")
 
 function getPlatformConfig(platform) {
   switch (platform) {

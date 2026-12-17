@@ -19,7 +19,7 @@ import { suffix } from "@mmty/napi-ffi";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const libraryPath = join(__dirname, "..", "cpp", "ffi_test_library." + suffix);
+const libraryPath = join(__dirname, "ffi_test_library." + suffix);
 
 function ensureFixtureLibrary() {
   if (!fs.existsSync(libraryPath)) {
