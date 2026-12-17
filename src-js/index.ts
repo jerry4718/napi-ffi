@@ -13,7 +13,7 @@ import {
 import { DynamicLibrary } from './library'
 import type { DlOpenResult } from './library'
 import { native } from './native'
-import type { Definitions } from './types'
+import type { Definitions, Nullable, Optional } from './types'
 
 export { DynamicLibrary }
 export { types } from './types'
@@ -60,7 +60,7 @@ function isDetachedArrayBuffer(buffer: ArrayBufferLike): boolean {
   return "detached" in buffer && buffer.detached;
 }
 
-function validatePointer(value: unknown, label: string): bigint {
+function validatePointer(value: bigint, label: string): bigint {
   if (typeof value !== 'bigint') {
     throw invalidArgType(`The ${label} must be a bigint`)
   }
@@ -73,7 +73,7 @@ function validatePointer(value: unknown, label: string): bigint {
   return value
 }
 
-function validateSize(value: unknown, label: string): number {
+function validateSize(value: Nullable<number>, label: string): number {
   if (typeof value !== 'number') {
     throw invalidArgType(`The ${label} must be a number`)
   }
@@ -86,7 +86,7 @@ function validateSize(value: unknown, label: string): number {
   return value
 }
 
-function validateInteger(value: unknown, name: string, min: number): number {
+function validateInteger(value: number, name: string, min: number): number {
   if (typeof value !== 'number') {
     throw receivedInvalidArgType(name, 'of type number', value)
   }
@@ -99,15 +99,12 @@ function validateInteger(value: unknown, name: string, min: number): number {
   return value
 }
 
-function getReadAddress(pointer: unknown, offset: unknown): bigint {
+function getReadAddress(pointer: bigint, offset: Optional<Nullable<number>>): bigint {
   const address = validatePointer(pointer, 'pointer')
   if (address === 0n) {
     throw invalidPointer('Cannot dereference a null pointer')
   }
-  let offsetValue = 0
-  if (offset !== undefined) {
-    offsetValue = validateSize(offset, 'offset')
-  }
+  const offsetValue = offset === undefined ? 0 : validateSize(offset, 'offset')
   const offsetBig = BigInt(offsetValue)
   if (offsetBig > UINTPTR_MAX - address) {
     throw invalidArgValue('The pointer and offset exceed the platform address range')
@@ -115,7 +112,11 @@ function getReadAddress(pointer: unknown, offset: unknown): bigint {
   return address + offsetBig
 }
 
-function resolveReadAddress(pointer: unknown, offset: unknown, size: number): bigint {
+function resolveReadAddress(
+  pointer: bigint,
+  offset: Optional<Nullable<number>>,
+  size: number,
+): bigint {
   const address = getReadAddress(pointer, offset)
   if (BigInt(size - 1) > UINTPTR_MAX - address) {
     throw invalidArgValue('The accessed range exceeds the platform address range')
@@ -123,7 +124,12 @@ function resolveReadAddress(pointer: unknown, offset: unknown, size: number): bi
   return address
 }
 
-function getWriteTarget(pointer: unknown, offset: unknown, value: unknown, size: number): bigint {
+function getWriteTarget(
+  pointer: bigint,
+  offset: Optional<number>,
+  value: Optional<number | bigint>,
+  size: number,
+): bigint {
   const address = validatePointer(pointer, 'pointer')
   if (address === 0n) {
     throw invalidPointer('Cannot dereference a null pointer')
@@ -146,7 +152,7 @@ function getWriteTarget(pointer: unknown, offset: unknown, value: unknown, size:
   return start
 }
 
-function requireIntegerNumber(value: unknown, min: number, max: number, label: string): number {
+function requireIntegerNumber(value: number, min: number, max: number, label: string): number {
   if (
     typeof value !== 'number' ||
     !Number.isFinite(value) ||
@@ -159,7 +165,7 @@ function requireIntegerNumber(value: unknown, min: number, max: number, label: s
   return value
 }
 
-function requireInt64Value(value: unknown): bigint {
+function requireInt64Value(value: bigint | number): bigint {
   if (typeof value === 'bigint') {
     if (BigInt.asIntN(64, value) !== value) {
       throw invalidArgValue('Value must be an int64')
@@ -180,7 +186,7 @@ function requireInt64Value(value: unknown): bigint {
   throw invalidArgValue('Value must be a bigint or a number')
 }
 
-function requireUint64Value(value: unknown): bigint {
+function requireUint64Value(value: bigint | number): bigint {
   if (typeof value === 'bigint') {
     if (BigInt.asUintN(64, value) !== value) {
       throw invalidArgValue('Value must be a uint64')
@@ -201,50 +207,50 @@ function requireUint64Value(value: unknown): bigint {
   throw invalidArgValue('Value must be a bigint or a number')
 }
 
-function requireFloatValue(value: unknown, label: 'float' | 'double'): number {
+function requireFloatValue(value: number, label: 'float' | 'double'): number {
   if (typeof value !== 'number') {
     throw invalidArgValue(`Value must be a ${label}`)
   }
   return value
 }
 
-export function getInt8(pointer: bigint, offset?: number | null): number {
+export function getInt8(pointer: bigint, offset?: Nullable<number>): number {
   return native.readInt8(resolveReadAddress(pointer, offset, 1))
 }
 
-export function getUint8(pointer: bigint, offset?: number | null): number {
+export function getUint8(pointer: bigint, offset?: Nullable<number>): number {
   return native.readUint8(resolveReadAddress(pointer, offset, 1))
 }
 
-export function getInt16(pointer: bigint, offset?: number | null): number {
+export function getInt16(pointer: bigint, offset?: Nullable<number>): number {
   return native.readInt16(resolveReadAddress(pointer, offset, 2))
 }
 
-export function getUint16(pointer: bigint, offset?: number | null): number {
+export function getUint16(pointer: bigint, offset?: Nullable<number>): number {
   return native.readUint16(resolveReadAddress(pointer, offset, 2))
 }
 
-export function getInt32(pointer: bigint, offset?: number | null): number {
+export function getInt32(pointer: bigint, offset?: Nullable<number>): number {
   return native.readInt32(resolveReadAddress(pointer, offset, 4))
 }
 
-export function getUint32(pointer: bigint, offset?: number | null): number {
+export function getUint32(pointer: bigint, offset?: Nullable<number>): number {
   return native.readUint32(resolveReadAddress(pointer, offset, 4))
 }
 
-export function getInt64(pointer: bigint, offset?: number | null): bigint {
+export function getInt64(pointer: bigint, offset?: Nullable<number>): bigint {
   return native.readInt64(resolveReadAddress(pointer, offset, 8))
 }
 
-export function getUint64(pointer: bigint, offset?: number | null): bigint {
+export function getUint64(pointer: bigint, offset?: Nullable<number>): bigint {
   return native.readUint64(resolveReadAddress(pointer, offset, 8))
 }
 
-export function getFloat32(pointer: bigint, offset?: number | null): number {
+export function getFloat32(pointer: bigint, offset?: Nullable<number>): number {
   return native.readFloat32(resolveReadAddress(pointer, offset, 4))
 }
 
-export function getFloat64(pointer: bigint, offset?: number | null): number {
+export function getFloat64(pointer: bigint, offset?: Nullable<number>): number {
   return native.readFloat64(resolveReadAddress(pointer, offset, 8))
 }
 
@@ -308,13 +314,13 @@ export function setFloat64(pointer: bigint, offset: number, value: number): void
   native.writeFloat64(address, validated)
 }
 
-export function toString(pointer: bigint): string | null {
+export function toString(pointer: bigint): Nullable<string> {
   const address = validatePointer(pointer, 'first argument')
   if (address === 0n) return null
   return native.readCString(address)
 }
 
-export function toBuffer(pointer: bigint, length: number, copy?: boolean | null): Buffer {
+export function toBuffer(pointer: bigint, length: number, copy?: Nullable<boolean>): Buffer {
   const address = validatePointer(pointer, 'first argument')
   const byteLength = validateSize(length, 'length')
   if (address === 0n && byteLength > 0) {
@@ -335,7 +341,11 @@ export function toBuffer(pointer: bigint, length: number, copy?: boolean | null)
   return native.bufferFromPointer(address, byteLength, copy !== false)
 }
 
-export function toArrayBuffer(pointer: bigint, length: number, copy?: boolean | null): ArrayBuffer {
+export function toArrayBuffer(
+  pointer: bigint,
+  length: number,
+  copy?: Nullable<boolean>,
+): ArrayBuffer {
   const address = validatePointer(pointer, 'first argument')
   const byteLength = validateSize(length, 'length')
   if (address === 0n && byteLength > 0) {
@@ -356,30 +366,33 @@ export function toArrayBuffer(pointer: bigint, length: number, copy?: boolean | 
   return native.arrayBufferFromPointer(address, byteLength, copy !== false)
 }
 
-function exportBytes(
-  source: Buffer | ArrayBuffer | ArrayBufferView,
-  pointer: unknown,
-  length: unknown,
-): void {
-  let view: Buffer
+function resolveExportSource(source: Buffer | ArrayBuffer | ArrayBufferView): Buffer {
   if (utilTypes.isArrayBuffer(source)) {
     if (isDetachedArrayBuffer(source)) {
       throw invalidArgValue('ArrayBuffer is detached')
     }
-    view = Buffer.from(source)
-  } else if (utilTypes.isSharedArrayBuffer(source)) {
-    view = Buffer.from(source as unknown as ArrayBuffer)
-  } else if (utilTypes.isArrayBufferView(source)) {
-    const record = source as { buffer: ArrayBufferLike; byteOffset: number; byteLength: number }
-    if (utilTypes.isArrayBuffer(record.buffer) && isDetachedArrayBuffer(record.buffer)) {
+    return Buffer.from(source)
+  }
+  if (utilTypes.isSharedArrayBuffer(source)) {
+    return Buffer.from(source)
+  }
+  if (utilTypes.isArrayBufferView(source)) {
+    if (utilTypes.isArrayBuffer(source.buffer) && isDetachedArrayBuffer(source.buffer)) {
       throw invalidArgValue('ArrayBuffer is detached')
     }
-    view = Buffer.from(record.buffer as ArrayBuffer, record.byteOffset, record.byteLength)
-  } else {
-    throw invalidArgType(
-      'The first argument must be a Buffer, ArrayBuffer, SharedArrayBuffer, or ArrayBufferView',
-    )
+    return Buffer.from(source.buffer, source.byteOffset, source.byteLength)
   }
+  throw invalidArgType(
+    'The first argument must be a Buffer, ArrayBuffer, SharedArrayBuffer, or ArrayBufferView',
+  )
+}
+
+function exportBytes(
+  source: Buffer | ArrayBuffer | ArrayBufferView,
+  pointer: bigint,
+  length: number,
+): void {
+  const view = resolveExportSource(source)
   const address = validatePointer(pointer, 'pointer')
   const byteLength = validateSize(length, 'length')
   if (byteLength < view.length) {
@@ -409,18 +422,7 @@ export function exportString(
     throw receivedInvalidArgType('encoding', 'of type string', encoding)
   }
   const byteLength = validateInteger(length, 'len', 0)
-  let terminatorSize = 1
-  switch (encoding.toLowerCase()) {
-    case 'ucs2':
-    case 'ucs-2':
-    case 'utf16le':
-    case 'utf-16le':
-      terminatorSize = 2
-      break
-    default:
-      terminatorSize = 1
-      break
-  }
+  const terminatorSize = resolveTerminatorSize(encoding)
   const sourceBuffer = Buffer.from(string, encoding)
   const requiredLength = sourceBuffer.length + terminatorSize
   if (byteLength < requiredLength) {
@@ -432,6 +434,18 @@ export function exportString(
   sourceBuffer.copy(terminated)
   terminated.fill(0, sourceBuffer.length)
   exportBytes(terminated, pointer, byteLength)
+}
+
+function resolveTerminatorSize(encoding: string): number {
+  switch (encoding.toLowerCase()) {
+    case 'ucs2':
+    case 'ucs-2':
+    case 'utf16le':
+    case 'utf-16le':
+      return 2
+    default:
+      return 1
+  }
 }
 
 export function exportBuffer(buffer: Buffer, pointer: bigint, length: number): void {
@@ -465,11 +479,11 @@ export function exportArrayBufferView(
     throw receivedInvalidArgType('arrayBufferView', 'an instance of ArrayBufferView', arrayBufferView)
   }
   const byteLength = validateInteger(length, 'len', 0)
-  const sourceBuffer = (arrayBufferView as { buffer: ArrayBufferLike }).buffer
+  const sourceBuffer = arrayBufferView.buffer
   const detached =
     utilTypes.isArrayBuffer(sourceBuffer) && isDetachedArrayBuffer(sourceBuffer)
   if (!detached && !utilTypes.isSharedArrayBuffer(sourceBuffer)) {
-    const viewLength = (arrayBufferView as { byteLength: number }).byteLength
+    const viewLength = arrayBufferView.byteLength
     if (byteLength < viewLength) {
       throw receivedOutOfRange('len', `>= ${viewLength}`, byteLength)
     }
@@ -485,15 +499,15 @@ export function getRawPointer(source: Buffer | ArrayBuffer | ArrayBufferView): b
     return native.rawAddressOfBuffer(Buffer.from(source))
   }
   if (utilTypes.isSharedArrayBuffer(source)) {
-    return native.rawAddressOfBuffer(Buffer.from(source as unknown as ArrayBuffer))
+    return native.rawAddressOfBuffer(Buffer.from(source))
   }
   if (utilTypes.isArrayBufferView(source)) {
-    const record = source as { buffer: ArrayBufferLike; byteOffset: number; byteLength: number }
+    const record = source
     if (utilTypes.isArrayBuffer(record.buffer) && isDetachedArrayBuffer(record.buffer)) {
       throw invalidArgValue('ArrayBufferView is backed by a detached ArrayBuffer')
     }
     return native.rawAddressOfBuffer(
-      Buffer.from(record.buffer as ArrayBuffer, record.byteOffset, record.byteLength),
+      Buffer.from(record.buffer, record.byteOffset, record.byteLength),
     )
   }
   throw invalidArgType(
@@ -506,16 +520,16 @@ export function getCurrentEventLoop(): bigint {
 }
 
 function emptyFunctions(): Record<string, never> {
-  return Object.freeze(Object.create(null) as Record<string, never>)
+  return Object.freeze(Object.create(null))
 }
 
-export function dlopen(path?: string | null): DlOpenResult
+export function dlopen(path?: Nullable<string>): DlOpenResult
 export function dlopen<T extends Definitions>(
-  path: string | null | undefined,
+  path: Optional<Nullable<string>>,
   definitions: T,
 ): DlOpenResult<T>
 export function dlopen(
-  path?: string | null,
+  path?: Nullable<string>,
   definitions?: Definitions,
 ): DlOpenResult<Definitions> | DlOpenResult {
   const lib = new DynamicLibrary(path)
@@ -527,7 +541,7 @@ export function dlopen(
       [Symbol.dispose](): void {
         lib.close()
       },
-    } as unknown as DlOpenResult<Definitions> | DlOpenResult
+    }
   } catch (error) {
     lib.close()
     throw error

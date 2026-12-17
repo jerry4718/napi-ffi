@@ -1,9 +1,14 @@
 import { endianness } from 'node:os'
 import { types as utilTypes } from 'node:util'
 
+import type { FfiKind } from '../native/index'
+
 import { invalidArgType, invalidArgValue } from './errors'
 import { native } from './native'
 import type { FfiKindValue } from './native'
+
+export type Nullable<T> = T | null
+export type Optional<T> = T | undefined
 
 export type FFIType =
   | 'void'
@@ -79,12 +84,12 @@ export type FFIArgValue<T extends FFIType> =
     : T extends 'i64' | 'int64' | 'u64' | 'uint64'
       ? bigint | number
       : T extends 'pointer' | 'ptr' | 'buffer' | 'arraybuffer' | 'function'
-        ? bigint | Buffer | ArrayBuffer | ArrayBufferView | null | undefined
+        ? Optional<Nullable<bigint | Buffer | ArrayBuffer | ArrayBufferView>>
         : T extends 'string' | 'str'
-          ? string | bigint | Buffer | ArrayBuffer | ArrayBufferView | null | undefined
+          ? Optional<Nullable<string | bigint | Buffer | ArrayBuffer | ArrayBufferView>>
           : never
 
-export type FFIReturnValue<T extends FFIType | undefined> =
+export type FFIReturnValue<T extends Optional<FFIType>> =
   T extends undefined | 'void'
     ? void
     : T extends
@@ -111,11 +116,11 @@ export type FFIReturnValue<T extends FFIType | undefined> =
       ? number
       : bigint
 
-export type FFICallbackReturnValue<T extends FFIType | undefined> =
+export type FFICallbackReturnValue<T extends Optional<FFIType>> =
   T extends undefined | 'void'
     ? void
     : T extends 'pointer' | 'ptr' | 'buffer' | 'arraybuffer' | 'function'
-      ? bigint | null | undefined
+      ? Optional<Nullable<bigint>>
       : T extends 'string' | 'str'
         ? never
         : FFIReturnValue<T>
@@ -155,9 +160,37 @@ interface IntegerRange {
   max: number
 }
 
+type KindValues = {
+  Void: Types['VOID']
+  Pointer: Types['POINTER']
+  Int8: Types['INT_8']
+  Uint8: Types['UINT_8']
+  Int16: Types['INT_16']
+  Uint16: Types['UINT_16']
+  Int32: Types['INT_32']
+  Uint32: Types['UINT_32']
+  Int64: Types['INT_64']
+  Uint64: Types['UINT_64']
+  Float32: Types['FLOAT_32']
+  Float64: Types['FLOAT_64']
+}
+
 // The generated declaration is a const enum while the runtime export is an enumerable object;
-// read the type table as a runtime object.
-const Kind = (native as unknown as { FfiKind: Record<string, FfiKindValue> }).FfiKind
+// read the member values from the runtime object.
+const Kind: KindValues = {
+  Void: `${native.FfiKind.Void}`,
+  Pointer: `${native.FfiKind.Pointer}`,
+  Int8: `${native.FfiKind.Int8}`,
+  Uint8: `${native.FfiKind.Uint8}`,
+  Int16: `${native.FfiKind.Int16}`,
+  Uint16: `${native.FfiKind.Uint16}`,
+  Int32: `${native.FfiKind.Int32}`,
+  Uint32: `${native.FfiKind.Uint32}`,
+  Int64: `${native.FfiKind.Int64}`,
+  Uint64: `${native.FfiKind.Uint64}`,
+  Float32: `${native.FfiKind.Float32}`,
+  Float64: `${native.FfiKind.Float64}`,
+}
 
 const typesValue = {
   VOID: Kind.Void,
@@ -183,8 +216,8 @@ const typesValue = {
 }
 
 export const types: Readonly<Types> = Object.freeze(
-  Object.assign(Object.create(null) as Record<string, unknown>, typesValue),
-) as unknown as Readonly<Types>
+  Object.assign(Object.create(null), typesValue),
+)
 
 const LITTLE_ENDIAN = endianness() === 'LE'
 const MAX_SAFE = Number.MAX_SAFE_INTEGER
@@ -253,10 +286,47 @@ export function normalizeTypeName(raw: string): FfiKindValue {
   }
 }
 
+export function toNativeKind(kind: FfiKindValue): FfiKind {
+  switch (kind) {
+    case 'void':
+      return native.FfiKind.Void
+    case 'int8':
+      return native.FfiKind.Int8
+    case 'uint8':
+      return native.FfiKind.Uint8
+    case 'int16':
+      return native.FfiKind.Int16
+    case 'uint16':
+      return native.FfiKind.Uint16
+    case 'int32':
+      return native.FfiKind.Int32
+    case 'uint32':
+      return native.FfiKind.Uint32
+    case 'int64':
+      return native.FfiKind.Int64
+    case 'uint64':
+      return native.FfiKind.Uint64
+    case 'float32':
+      return native.FfiKind.Float32
+    case 'float64':
+      return native.FfiKind.Float64
+    case 'pointer':
+      return native.FfiKind.Pointer
+  }
+}
+
 export function throwIfContainsNullBytes(value: string, label: string): void {
   if (value.includes('\0')) {
     throw invalidArgValue(`${label} must not contain null bytes`)
   }
+}
+
+function normalizeReturnType(name: string, value: unknown): FfiKindValue {
+  if (typeof value !== 'string') {
+    throw invalidArgType(`Return value type of function ${name} must be a string`)
+  }
+  throwIfContainsNullBytes(value, `Return value type of function ${name}`)
+  return normalizeTypeName(value)
 }
 
 export function isSignatureObject(value: unknown): value is object {
@@ -267,26 +337,19 @@ export function isSignatureObject(value: unknown): value is object {
 export function parseSignature(name: string, signature: object): ParsedSignature {
   const hasReturn = 'return' in signature
   const hasArguments = 'arguments' in signature
-  const record = signature as Record<string, unknown>
 
-  let returnType: FfiKindValue = Kind.Void
-  if (hasReturn) {
-    const value = record.return
-    if (typeof value !== 'string') {
-      throw invalidArgType(`Return value type of function ${name} must be a string`)
-    }
-    throwIfContainsNullBytes(value, `Return value type of function ${name}`)
-    returnType = normalizeTypeName(value)
-  }
+  const returnType = hasReturn
+    ? normalizeReturnType(name, Reflect.get(signature, 'return'))
+    : Kind.Void
 
   const argumentTypes: FfiKindValue[] = []
   if (hasArguments) {
-    const value = record.arguments
+    const value = Reflect.get(signature, 'arguments')
     if (!Array.isArray(value)) {
       throw invalidArgType(`Arguments list of function ${name} must be an array`)
     }
     for (let index = 0; index < value.length; index += 1) {
-      const type = value[index] as unknown
+      const type = value[index]
       if (typeof type !== 'string') {
         throw invalidArgType(`Argument ${index} of function ${name} must be a string`)
       }
@@ -315,7 +378,7 @@ export function signaturesMatch(left: ParsedSignature, right: ParsedSignature): 
 }
 
 function slotView(slot: Buffer): DataView {
-  return new DataView(slot.buffer as ArrayBuffer, slot.byteOffset, slot.byteLength)
+  return new DataView(slot.buffer, slot.byteOffset, slot.byteLength)
 }
 
 function isIntegerNumberInRange(value: unknown, min: number, max: number): value is number {
@@ -343,36 +406,44 @@ function requireIntegerNumberInRange(
 function writeNumericSlot(type: NumericType, value: number | bigint): Buffer {
   const slot = Buffer.alloc(8)
   const view = slotView(slot)
+  if (type === 'int64' || type === 'uint64') {
+    if (typeof value !== 'bigint') {
+      throw invalidArgValue('Value must be a bigint')
+    }
+    if (type === 'int64') {
+      view.setBigInt64(0, value, LITTLE_ENDIAN)
+    } else {
+      view.setBigUint64(0, value, LITTLE_ENDIAN)
+    }
+    return slot
+  }
+  if (typeof value !== 'number') {
+    throw invalidArgValue('Value must be a number')
+  }
   switch (type) {
     case 'int8':
-      view.setInt8(0, value as number)
+      view.setInt8(0, value)
       break
     case 'uint8':
-      view.setUint8(0, value as number)
+      view.setUint8(0, value)
       break
     case 'int16':
-      view.setInt16(0, value as number, LITTLE_ENDIAN)
+      view.setInt16(0, value, LITTLE_ENDIAN)
       break
     case 'uint16':
-      view.setUint16(0, value as number, LITTLE_ENDIAN)
+      view.setUint16(0, value, LITTLE_ENDIAN)
       break
     case 'int32':
-      view.setInt32(0, value as number, LITTLE_ENDIAN)
+      view.setInt32(0, value, LITTLE_ENDIAN)
       break
     case 'uint32':
-      view.setUint32(0, value as number, LITTLE_ENDIAN)
-      break
-    case 'int64':
-      view.setBigInt64(0, value as bigint, LITTLE_ENDIAN)
-      break
-    case 'uint64':
-      view.setBigUint64(0, value as bigint, LITTLE_ENDIAN)
+      view.setUint32(0, value, LITTLE_ENDIAN)
       break
     case 'float32':
-      view.setFloat32(0, value as number, LITTLE_ENDIAN)
+      view.setFloat32(0, value, LITTLE_ENDIAN)
       break
     case 'float64':
-      view.setFloat64(0, value as number, LITTLE_ENDIAN)
+      view.setFloat64(0, value, LITTLE_ENDIAN)
       break
   }
   return slot
@@ -398,10 +469,10 @@ function decodePointerSlot(slot: Buffer): bigint {
 }
 
 function isDetachedArrayBuffer(buffer: ArrayBufferLike): boolean {
-  return (buffer as ArrayBufferLike & { detached?: boolean }).detached === true
+  return 'detached' in buffer && buffer.detached === true
 }
 
-function encodePointerArgument(value: unknown, index: number, keepAlive: unknown[]): Buffer {
+function encodePointerArgument(value: unknown, index: number, keepAlive: Buffer[]): Buffer {
   if (value === null || value === undefined) {
     return writePointerSlot(0n)
   }
@@ -417,14 +488,14 @@ function encodePointerArgument(value: unknown, index: number, keepAlive: unknown
     return writePointerSlot(native.rawAddressOfBuffer(terminated))
   }
   if (utilTypes.isArrayBufferView(value)) {
-    const view = value as { buffer: ArrayBufferLike; byteOffset: number; byteLength: number }
+    const view = value
     const buffer = view.buffer
     if (isDetachedArrayBuffer(buffer)) {
       throw invalidArgValue(
         `Argument ${index} is an ArrayBufferView backed by a detached ArrayBuffer`,
       )
     }
-    const bytes = Buffer.from(buffer as ArrayBuffer, view.byteOffset, view.byteLength)
+    const bytes = Buffer.from(buffer, view.byteOffset, view.byteLength)
     keepAlive.push(bytes)
     return writePointerSlot(native.rawAddressOfBuffer(bytes))
   }
@@ -451,7 +522,7 @@ export function encodeArgument(
   type: FfiKindValue,
   value: unknown,
   index: number,
-  keepAlive: unknown[],
+  keepAlive: Buffer[],
 ): Buffer {
   switch (type) {
     case 'int8':
@@ -525,8 +596,8 @@ export function encodeArgument(
 export function encodeCallArguments(
   argumentTypes: FfiKindValue[],
   values: unknown[],
-): { slots: Buffer[]; keepAlive: unknown[] } {
-  const keepAlive: unknown[] = []
+): { slots: Buffer[]; keepAlive: Buffer[] } {
+  const keepAlive: Buffer[] = []
   const slots: Buffer[] = []
   for (let index = 0; index < argumentTypes.length; index += 1) {
     slots.push(encodeArgument(argumentTypes[index], values[index], index, keepAlive))
@@ -594,7 +665,7 @@ export function decodeCallbackArgument(type: FfiKindValue, slot: Buffer): unknow
   return undefined
 }
 
-export function encodeCallbackReturn(type: FfiKindValue, value: unknown): Buffer | null {
+export function encodeCallbackReturn(type: FfiKindValue, value: unknown): Nullable<Buffer> {
   switch (type) {
     case 'void':
       return Buffer.alloc(8)

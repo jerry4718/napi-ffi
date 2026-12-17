@@ -53,8 +53,7 @@ export function describeReceived(value: unknown): string {
     case 'function':
       return `function ${value.name}`
   }
-  const record = value as { constructor?: { name?: string } }
-  const name = record.constructor?.name
+  const name = value.constructor?.name;
   if (name === undefined) return 'an object'
   return `an instance of ${name}`
 }

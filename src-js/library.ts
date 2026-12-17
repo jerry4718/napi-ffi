@@ -11,6 +11,7 @@ import {
   parseSignature,
   signaturesMatch,
   throwIfContainsNullBytes,
+  toNativeKind,
 } from './types'
 import type {
   Definitions,
@@ -18,31 +19,33 @@ import type {
   FFISignature,
   ForeignFunction,
   MapFFIArgs,
+  Nullable,
+  Optional,
   ParsedSignature,
   ResolvedFunctions,
   ResolvedSymbols,
   SignatureArguments,
   SignatureReturn,
 } from './types'
-import type { CallbackResult, FfiKind } from '../native/index'
+import type { CallbackResult } from "../native"
 
 type JsCallback = (...args: unknown[]) => unknown
 
 interface FunctionRecord {
   parsed: ParsedSignature
   pointer: bigint
-  fn: ForeignFunction<FFISignature>
+  fn: any
 }
 
 interface CallbackRecord {
   pointer: bigint
   parsed: ParsedSignature
   weakRef: WeakRef<JsCallback>
-  strongRef: JsCallback | undefined
+  strongRef?: JsCallback
 }
 
 interface LibraryState {
-  handle: bigint | null
+  handle: Nullable<bigint>
   path: string
   closed: boolean
   functions: Map<string, FunctionRecord>
@@ -65,7 +68,71 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function validateCallbackPointer(pointer: unknown): bigint {
+function isFunction(value: unknown): value is JsCallback {
+  return typeof value === 'function'
+}
+
+function openLibraryHandle(path: Nullable<string>): bigint {
+  try {
+    return native.openLibrary(path)
+  } catch (error) {
+    throw callFailed(errorMessage(error))
+  }
+}
+
+function resolveLibrarySymbol(handle: bigint, name: string): bigint {
+  try {
+    return native.resolveSymbol(handle, name)
+  } catch (error) {
+    throw callFailed(errorMessage(error))
+  }
+}
+
+function resolvePendingPointer(state: LibraryState, name: string): bigint {
+  const existing = state.symbols.get(name)
+  if (existing !== undefined) {
+    return existing
+  }
+  const handle = state.handle
+  if (handle === null) {
+    throw libraryClosed()
+  }
+  return resolveLibrarySymbol(handle, name)
+}
+
+function resolveCallbackArguments(args: unknown[]): {
+  parsed: ParsedSignature
+  callback: JsCallback
+} {
+  if (args.length < 1) {
+    throw invalidArgType('First argument must be a function or a signature object')
+  }
+  const first = args[0]
+  if (isFunction(first)) {
+    if (args.length > 1) {
+      throw invalidArgType('Callback must be the last argument')
+    }
+    return { parsed: { returnType: 'void', argumentTypes: [] }, callback: first }
+  }
+  if (!isSignatureObject(first)) {
+    throw invalidArgType('First argument must be a function or a signature object')
+  }
+  const second = args[1]
+  if (!isFunction(second)) {
+    throw invalidArgType('Second argument must be a function')
+  }
+  return { parsed: parseSignature('<callback>', first), callback: second }
+}
+
+function tryWith<T>(resolver: () => T): { ok: true; value: T } | { ok: false } {
+  try {
+    return { ok: true, value: resolver() }
+  } catch {
+    return { ok: false }
+  }
+}
+
+function validateCallbackPointer(pointer: bigint): bigint {
   if (typeof pointer !== 'bigint') {
     throw invalidArgType('The first argument must be a bigint')
   }
@@ -78,16 +145,86 @@ function validateCallbackPointer(pointer: unknown): bigint {
   return pointer
 }
 
-export interface DlOpenResult<T extends Definitions | undefined = undefined> {
+function findCallback(state: LibraryState, pointer: bigint): CallbackRecord {
+  if (state.closed) {
+    throw libraryClosed()
+  }
+  const address = validateCallbackPointer(pointer)
+  const record = state.callbacks.get(address)
+  if (record === undefined) {
+    throw invalidArgValue('Callback not found')
+  }
+  return record
+}
+
+function resolveSymbolPointer(state: LibraryState, name: string): bigint {
+  if (state.closed) {
+    throw libraryClosed()
+  }
+  const existing = state.symbols.get(name)
+  if (existing !== undefined) {
+    return existing
+  }
+  const handle = state.handle
+  if (handle === null) {
+    throw libraryClosed()
+  }
+  const pointer = resolveLibrarySymbol(handle, name)
+  state.symbols.set(name, pointer)
+  return pointer
+}
+
+function createFunction<S extends FFISignature>(
+  state: LibraryState,
+  pointer: bigint,
+  parsed: ParsedSignature,
+  name: string,
+): ForeignFunction<S> {
+  const nativeReturnType = toNativeKind(parsed.returnType)
+  const nativeArgumentTypes = parsed.argumentTypes.map(toNativeKind)
+  const wrapper = Object.assign(
+    (...args: MapFFIArgs<SignatureArguments<S>>): any => {
+      if (state.closed) {
+        throw libraryClosed()
+      }
+      if (args.length !== parsed.argumentTypes.length) {
+        throw invalidArgValue(
+          `Invalid argument count: expected ${parsed.argumentTypes.length}, got ${args.length}`,
+        )
+      }
+      const { slots, keepAlive } = encodeCallArguments(parsed.argumentTypes, args)
+      try {
+        const result = native.call(
+          pointer,
+          nativeReturnType,
+          nativeArgumentTypes,
+          slots,
+        )
+        return decodeReturnValue(parsed.returnType, result)
+      } finally {
+        keepAlive.length = 0
+      }
+    },
+    { pointer },
+  )
+  Object.defineProperty(wrapper, 'name', { value: name, configurable: true })
+  Object.defineProperty(wrapper, 'length', {
+    value: parsed.argumentTypes.length,
+    configurable: true,
+  })
+  return wrapper
+}
+
+export interface DlOpenResult<T extends Optional<Definitions> = undefined> {
   lib: DynamicLibrary
   functions: T extends Definitions ? ResolvedFunctions<T> : Record<string, never>
   [Symbol.dispose](): void
 }
 
 export class DynamicLibrary {
-  private readonly state: LibraryState
+  readonly #state: LibraryState
 
-  constructor(path?: string | null) {
+  constructor(path?: Nullable<string>) {
     if (process.platform === 'win32') {
       if (arguments.length === 0 || typeof path !== 'string') {
         throw invalidArgType('Library path must be a string')
@@ -98,13 +235,8 @@ export class DynamicLibrary {
     if (typeof path === 'string') {
       throwIfContainsNullBytes(path, 'Library path')
     }
-    let handle: bigint
-    try {
-      handle = native.openLibrary(path === undefined ? null : path)
-    } catch (error) {
-      throw callFailed(errorMessage(error))
-    }
-    this.state = {
+    const handle = openLibraryHandle(path === undefined ? null : path)
+    this.#state = {
       handle,
       path: path === null || path === undefined ? '' : path,
       closed: false,
@@ -115,20 +247,20 @@ export class DynamicLibrary {
   }
 
   get path(): string {
-    return this.state.path
+    return this.#state.path
   }
 
   get functions(): Record<string, ForeignFunction<unknown>> {
-    const state = this.state
+    const state = this.#state
     const result: Record<string, ForeignFunction<unknown>> = Object.create(null)
     for (const [name, record] of state.functions) {
-      result[name] = record.fn as unknown as ForeignFunction<unknown>
+      result[name] = record.fn
     }
     return result
   }
 
   get symbols(): ResolvedSymbols {
-    const state = this.state
+    const state = this.#state
     const result: ResolvedSymbols = Object.create(null)
     for (const [name, pointer] of state.symbols) {
       result[name] = pointer
@@ -137,7 +269,7 @@ export class DynamicLibrary {
   }
 
   close(): void {
-    const state = this.state
+    const state = this.#state
     if (state.closed) return
     state.closed = true
     state.functions.clear()
@@ -167,21 +299,21 @@ export class DynamicLibrary {
       throw invalidArgType('Function signature must be an object')
     }
     throwIfContainsNullBytes(name, 'Function name')
-    const state = this.state
+    const state = this.#state
     const parsed = parseSignature(name, signature)
     const existing = state.functions.get(name)
     if (existing !== undefined) {
       if (!signaturesMatch(existing.parsed, parsed)) {
         throw invalidArgValue(`Function ${name} was already requested with a different signature`)
       }
-      return existing.fn as unknown as ForeignFunction<S>
+      return existing.fn
     }
     if (state.closed) {
       throw libraryClosed()
     }
-    const pointer = this.resolveSymbolPointer(name)
-    const fn = this.createFunction<S>(pointer, parsed, name)
-    state.functions.set(name, { parsed, pointer, fn: fn as unknown as ForeignFunction<FFISignature> })
+    const pointer = resolveSymbolPointer(state, name)
+    const fn = createFunction<S>(state, pointer, parsed, name)
+    state.functions.set(name, { parsed, pointer, fn })
     return fn
   }
 
@@ -195,20 +327,20 @@ export class DynamicLibrary {
     if (!isSignatureObject(signature)) {
       throw invalidArgType('Function signature must be an object')
     }
-    if (this.state.closed) {
+    if (this.#state.closed) {
       throw libraryClosed()
     }
     const parsed = parseSignature('<pointer>', signature)
-    if (this.state.closed) {
+    if (this.#state.closed) {
       throw libraryClosed()
     }
-    return this.createFunction<S>(pointer, parsed, '<pointer>')
+    return createFunction<S>(this.#state, pointer, parsed, '<pointer>')
   }
 
   getFunctions(): Record<string, ForeignFunction<unknown>>
   getFunctions<T extends Definitions>(definitions: T): ResolvedFunctions<T>
   getFunctions(definitions?: Definitions): unknown {
-    const state = this.state
+    const state = this.#state
     if (state.closed) {
       throw libraryClosed()
     }
@@ -225,7 +357,7 @@ export class DynamicLibrary {
     const pending: PendingFunction[] = []
     for (const name of Object.getOwnPropertyNames(definitions)) {
       throwIfContainsNullBytes(name, 'Function name')
-      const signature = (definitions as Record<string, unknown>)[name]
+      const signature = definitions[name]
       if (!isSignatureObject(signature)) {
         throw invalidArgType(`Signature of function ${name} must be an object`)
       }
@@ -241,18 +373,7 @@ export class DynamicLibrary {
       if (state.closed) {
         throw libraryClosed()
       }
-      let pointer = state.symbols.get(name)
-      if (pointer === undefined) {
-        const handle = state.handle
-        if (handle === null) {
-          throw libraryClosed()
-        }
-        try {
-          pointer = native.resolveSymbol(handle, name)
-        } catch (error) {
-          throw callFailed(errorMessage(error))
-        }
-      }
+      const pointer = resolvePendingPointer(state, name)
       pending.push({ name, parsed, pointer })
     }
     for (const item of pending) {
@@ -275,7 +396,7 @@ export class DynamicLibrary {
       if (state.closed || pointer === undefined) {
         throw libraryClosed()
       }
-      const fn = this.createFunction<FFISignature>(pointer, item.parsed, item.name)
+      const fn = createFunction<FFISignature>(state, pointer, item.parsed, item.name)
       state.functions.set(item.name, { parsed: item.parsed, pointer, fn })
       state.symbols.set(item.name, pointer)
       out[item.name] = fn
@@ -288,11 +409,11 @@ export class DynamicLibrary {
       throw invalidArgType('Symbol name must be a string')
     }
     throwIfContainsNullBytes(name, 'Symbol name')
-    return this.resolveSymbolPointer(name)
+    return resolveSymbolPointer(this.#state, name)
   }
 
   getSymbols(): ResolvedSymbols {
-    const state = this.state
+    const state = this.#state
     if (state.closed) {
       throw libraryClosed()
     }
@@ -311,29 +432,8 @@ export class DynamicLibrary {
     ) => FFICallbackReturnValue<SignatureReturn<S>>,
   ): bigint
   registerCallback(...args: unknown[]): bigint {
-    if (args.length < 1) {
-      throw invalidArgType('First argument must be a function or a signature object')
-    }
-    const first = args[0]
-    let parsed: ParsedSignature
-    let callback: JsCallback
-    if (typeof first === 'function') {
-      if (args.length > 1) {
-        throw invalidArgType('Callback must be the last argument')
-      }
-      parsed = { returnType: 'void', argumentTypes: [] }
-      callback = first as JsCallback
-    } else {
-      if (!isSignatureObject(first)) {
-        throw invalidArgType('First argument must be a function or a signature object')
-      }
-      if (args.length < 2 || typeof args[1] !== 'function') {
-        throw invalidArgType('Second argument must be a function')
-      }
-      parsed = parseSignature('<callback>', first)
-      callback = args[1] as JsCallback
-    }
-    const state = this.state
+    const { parsed, callback } = resolveCallbackArguments(args)
+    const state = this.#state
     if (state.closed) {
       throw libraryClosed()
     }
@@ -348,37 +448,30 @@ export class DynamicLibrary {
       if (fn === undefined) {
         return { status: 4 }
       }
-      let jsArgs: unknown[]
-      try {
-        jsArgs = encodedArgs.map((slot, index) =>
+      const decoded = tryWith(() =>
+        encodedArgs.map((slot, index) =>
           decodeCallbackArgument(parsed.argumentTypes[index], slot),
-        )
-      } catch {
+        ),
+      )
+      if (!decoded.ok) {
         return { status: 3 }
       }
-      let result: unknown
-      try {
-        result = Reflect.apply(fn, undefined, jsArgs)
-      } catch {
+      const called = tryWith(() => Reflect.apply(fn, undefined, decoded.value))
+      if (!called.ok) {
         return { status: 1 }
       }
-      if (utilTypes.isPromise(result)) {
+      if (utilTypes.isPromise(called.value)) {
         return { status: 2 }
       }
-      let data: Buffer | null
-      try {
-        data = encodeCallbackReturn(parsed.returnType, result)
-      } catch {
+      const encoded = tryWith(() => encodeCallbackReturn(parsed.returnType, called.value))
+      if (!encoded.ok || encoded.value === null) {
         return { status: 3 }
       }
-      if (data === null) {
-        return { status: 3 }
-      }
-      return { status: 0, data }
+      return { status: 0, data: encoded.value }
     }
     const pointer = native.registerCallback(
-      parsed.argumentTypes as FfiKind[],
-      parsed.returnType as FfiKind,
+      parsed.argumentTypes.map(toNativeKind),
+      toNativeKind(parsed.returnType),
       wrapper,
     )
     record.pointer = pointer
@@ -388,8 +481,8 @@ export class DynamicLibrary {
   }
 
   unregisterCallback(pointer: bigint): void {
-    this.findCallback(pointer)
-    const state = this.state
+    findCallback(this.#state, pointer)
+    const state = this.#state
     native.unregisterCallback(pointer)
     state.callbacks.delete(pointer)
     if (state.callbacks.size === 0) {
@@ -398,7 +491,7 @@ export class DynamicLibrary {
   }
 
   refCallback(pointer: bigint): void {
-    const record = this.findCallback(pointer)
+    const record = findCallback(this.#state, pointer)
     const fn = record.weakRef.deref()
     if (fn === undefined) {
       throw invalidArgValue('Callback not found')
@@ -407,7 +500,7 @@ export class DynamicLibrary {
   }
 
   unrefCallback(pointer: bigint): void {
-    const record = this.findCallback(pointer)
+    const record = findCallback(this.#state, pointer)
     const fn = record.weakRef.deref()
     if (fn === undefined) {
       throw invalidArgValue('Callback not found')
@@ -415,81 +508,4 @@ export class DynamicLibrary {
     record.strongRef = undefined
   }
 
-  private findCallback(pointer: unknown): CallbackRecord {
-    const state = this.state
-    if (state.closed) {
-      throw libraryClosed()
-    }
-    const address = validateCallbackPointer(pointer)
-    const record = state.callbacks.get(address)
-    if (record === undefined) {
-      throw invalidArgValue('Callback not found')
-    }
-    return record
-  }
-
-  private resolveSymbolPointer(name: string): bigint {
-    const state = this.state
-    if (state.closed) {
-      throw libraryClosed()
-    }
-    const existing = state.symbols.get(name)
-    if (existing !== undefined) {
-      return existing
-    }
-    const handle = state.handle
-    if (handle === null) {
-      throw libraryClosed()
-    }
-    let pointer: bigint
-    try {
-      pointer = native.resolveSymbol(handle, name)
-    } catch (error) {
-      throw callFailed(errorMessage(error))
-    }
-    state.symbols.set(name, pointer)
-    return pointer
-  }
-
-  private createFunction<S extends FFISignature>(
-    pointer: bigint,
-    parsed: ParsedSignature,
-    name: string,
-  ): ForeignFunction<S> {
-    const state = this.state
-    const wrapper = (...args: unknown[]): unknown => {
-      if (state.closed) {
-        throw libraryClosed()
-      }
-      if (args.length !== parsed.argumentTypes.length) {
-        throw invalidArgValue(
-          `Invalid argument count: expected ${parsed.argumentTypes.length}, got ${args.length}`,
-        )
-      }
-      const { slots, keepAlive } = encodeCallArguments(parsed.argumentTypes, args)
-      try {
-        const result = native.call(
-          pointer,
-          parsed.returnType as FfiKind,
-          parsed.argumentTypes as FfiKind[],
-          slots,
-        )
-        return decodeReturnValue(parsed.returnType, result)
-      } finally {
-        keepAlive.length = 0
-      }
-    }
-    Object.defineProperty(wrapper, 'name', { value: name, configurable: true })
-    Object.defineProperty(wrapper, 'length', {
-      value: parsed.argumentTypes.length,
-      configurable: true,
-    })
-    Object.defineProperty(wrapper, 'pointer', {
-      value: pointer,
-      writable: true,
-      enumerable: true,
-      configurable: true,
-    })
-    return wrapper as unknown as ForeignFunction<S>
-  }
 }

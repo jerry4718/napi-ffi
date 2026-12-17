@@ -5,4 +5,4 @@ import type { FfiKind } from "../native"
 export type FfiKindValue = `${FfiKind}`
 
 const require = createRequire(process.env.FORMAT === 'cjs' ? __filename : import.meta.url)
-export const native = require('../native/index.cjs') as typeof import('../native/index')
+export const native: typeof import('../native/index') = require('../native/index.cjs')
