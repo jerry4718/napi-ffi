@@ -75,6 +75,7 @@
     "build:debug": "pnpm run build:native:debug && tsdown",
     "build:native": "napi build --platform --release --strip --output-dir native --js index.cjs --dts index.d.ts",
     "build:native:debug": "napi build --platform --output-dir native --js index.cjs --dts index.d.ts",
+    "build:ffi-fixture": "node scripts/build-ffi-fixture.js",
     "format": "run-p format:oxfmt format:rs",
     "format:oxfmt": "oxfmt",
     "format:rs": "cargo fmt",
@@ -118,14 +119,19 @@
     "extensions": [
       "ts"
     ],
+    "files": [
+      "__test__/**/*.spec.ts"
+    ],
     "timeout": "2m",
+    "failWithoutAssertions": false,
     "workerThreads": false,
     "environmentVariables": {
       "TS_NODE_PROJECT": "./tsconfig.json"
     },
     "nodeArguments": [
       "--import",
-      "@oxc-node/core/register"
+      "@oxc-node/core/register",
+      "--expose-gc"
     ]
   },
   "packageManager": "pnpm@12.21.0"

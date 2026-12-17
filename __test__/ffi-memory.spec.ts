@@ -259,8 +259,12 @@ test('ffi validates memory access arguments', () => {
       assert.throws(() => ffi.exportArrayBufferView(new Uint8Array([1, 2]), ptr, 1), { code: 'ERR_OUT_OF_RANGE' });
       assert.throws(() => ffi.toBuffer(maxPointer, 8), /pointer and length exceed the platform address range/);
       assert.throws(() => ffi.toArrayBuffer(maxPointer, 8), /pointer and length exceed the platform address range/);
-      assert.throws(() => ffi.toBuffer(1n, bufferConstants.MAX_LENGTH + 1), { code: 'ERR_BUFFER_TOO_LARGE' });
-      assert.throws(() => ffi.toArrayBuffer(1n, bufferConstants.MAX_LENGTH + 1), { code: 'ERR_BUFFER_TOO_LARGE' });
+      // If MAX_LENGTH is Number.MAX_SAFE_INTEGER, MAX_LENGTH + 1 is an unsafe
+      // integer and is rejected before the buffer length is checked.
+      if (bufferConstants.MAX_LENGTH < Number.MAX_SAFE_INTEGER) {
+        assert.throws(() => ffi.toBuffer(1n, bufferConstants.MAX_LENGTH + 1), { code: 'ERR_BUFFER_TOO_LARGE' });
+        assert.throws(() => ffi.toArrayBuffer(1n, bufferConstants.MAX_LENGTH + 1), { code: 'ERR_BUFFER_TOO_LARGE' });
+      }
 
       if (process.arch === 'ia32' || process.arch === 'arm') {
         assert.throws(() => ffi.toBuffer(2n ** 32n, 0), /platform pointer range/);

@@ -37,15 +37,15 @@ test('ffi userland package does not register a node:ffi builtin', () => {
   const { stdout, stderr, status, signal } = spawnSync(
     process.execPath,
     [
-      '-p',
-      `require(${JSON.stringify(require.resolve('@mmty/napi-ffi'))}) && require('node:module').builtinModules.includes('node:ffi')`,
+    '-p',
+      `const mod = require('node:module'); const before = mod.builtinModules.slice(); require(${JSON.stringify(require.resolve('@mmty/napi-ffi'))}); JSON.stringify(mod.builtinModules) === JSON.stringify(before)`,
     ],
     {
       encoding: 'utf8',
     },
   );
 
-  assert.strictEqual(stdout, 'false\n');
+  assert.strictEqual(stdout, 'true\n');
   assert.strictEqual(stderr, '');
   assert.strictEqual(status, 0);
   assert.strictEqual(signal, null);
@@ -93,6 +93,7 @@ test('ffi exports expected API surface', () => {
     'exportArrayBufferView',
     'exportBuffer',
     'exportString',
+    'getCurrentEventLoop',
     'getFloat32',
     'getFloat64',
     'getInt16',
@@ -141,6 +142,7 @@ test('ffi exports expected API surface', () => {
   assert.strictEqual(typeof ffi.getUint64, 'function');
   assert.strictEqual(typeof ffi.getFloat32, 'function');
   assert.strictEqual(typeof ffi.getFloat64, 'function');
+  assert.strictEqual(typeof ffi.getCurrentEventLoop, 'function');
   assert.strictEqual(typeof ffi.setInt8, 'function');
   assert.strictEqual(typeof ffi.setUint8, 'function');
   assert.strictEqual(typeof ffi.setInt16, 'function');

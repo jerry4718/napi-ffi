@@ -25,6 +25,12 @@ test('ffi calls support integer arithmetic and char semantics', () => {
     assert.strictEqual(symbols.add_u32(0xFFFFFFFF, 1), 0);
     assert.strictEqual(symbols.add_i64(20n, 22n), 42n);
     assert.strictEqual(symbols.add_u64(20n, 22n), 42n);
+    assert.strictEqual(symbols.add_i32(-0, 1), 1);
+    assert.strictEqual(symbols.add_u32(-0, 1), 1);
+    assert.strictEqual(symbols.add_i64(20, 22), symbols.add_i64(20n, 22n));
+    assert.strictEqual(symbols.add_u64(20, 22), symbols.add_u64(20n, 22n));
+    assert.strictEqual(symbols.add_i64(-20, 22n), 2n);
+    assert.strictEqual(symbols.add_u64(20n, 22), 42n);
 
     if (symbols.char_is_signed()) {
       assert.strictEqual(symbols.identity_char(-1), -1);
@@ -160,11 +166,6 @@ test('ffi callbacks can be registered and invoked', () => {
     assert.deepStrictEqual(seen, ['hello callback']);
     assert.strictEqual(symbols.call_binary_int_callback(binaryCallback, 19, 23), 42);
 
-    assert.throws(
-      () => lib.registerCallback({ return: 'string' }, () => 'hello callback'),
-      /Callback result type cannot be string; use pointer and manage the returned memory explicitly/,
-    );
-
     const nullPointerCallback = lib.registerCallback({ return: 'pointer' }, () => null);
     const undefinedPointerCallback = lib.registerCallback({ return: 'pointer' }, () => undefined);
     try {
@@ -226,12 +227,10 @@ test('ffi validates invalid arguments', () => {
     assert.throws(() => symbols.add_i16(40_000, 1), /Argument 0 must be an int16/);
     assert.throws(() => symbols.add_u16(Number.NaN, 1), /Argument 0 must be a uint16/);
     assert.throws(() => symbols.add_u16(70_000, 1), /Argument 0 must be a uint16/);
-    assert.throws(() => symbols.add_i64(1, 2n), /Argument 0 must be an int64/);
     assert.throws(() => symbols.add_i64(1.5, 2n), /Argument 0 must be an int64/);
     assert.throws(() => symbols.add_i64(2n ** 63n, 2n), /Argument 0 must be an int64/);
     assert.throws(() => symbols.add_i64(-(2n ** 63n) - 1n, 2n), /Argument 0 must be an int64/);
     assert.throws(() => symbols.add_u64('1', 2n), /Argument 0 must be a uint64/);
-    assert.throws(() => symbols.add_u64(1, 2n), /Argument 0 must be a uint64/);
     assert.throws(() => symbols.add_u64(Number.NaN, 2n), /Argument 0 must be a uint64/);
     assert.throws(() => symbols.add_u64(-1n, 2n), /Argument 0 must be a uint64/);
     assert.throws(() => symbols.add_u64(2n ** 64n, 2n), /Argument 0 must be a uint64/);

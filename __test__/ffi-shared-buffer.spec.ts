@@ -11,14 +11,7 @@ if (endianness() === 'BE') {
   common.skip('shared-buffer FFI is disabled on big-endian hosts');
 }
 
-// Capture the unpatched DynamicLibrary.prototype.getFunction BEFORE loading
-// `node:ffi`, which patches it. The SB-metadata test below uses the raw
-// method to inspect Symbol-keyed internals that `inheritMetadata`
-// deliberately does not forward onto the wrapper.
 const ffi = require('@mmty/napi-ffi');
-const ffiBinding = ffi;
-const { kSbInvokeSlow, kSbArguments, kSbReturn, kSbSharedBuffer } = ffiBinding;
-const rawGetFunctionUnpatched = ffiBinding.DynamicLibrary.prototype.getFunction;
 
 const { libraryPath } = require('./common');
 
@@ -291,7 +284,7 @@ test('integer boundaries for i8/u8/i16/u16/i32/u32', () => {
   }
 });
 
-test('i64/u64 BigInt boundaries and Number/BigInt type mismatches', () => {
+test('i64/u64 Number and BigInt boundaries', () => {
   const { lib, functions } = ffi.dlopen(libraryPath, {
     add_i64: { return: 'i64', arguments: ['i64', 'i64'] },
     add_u64: { return: 'u64', arguments: ['u64', 'u64'] },
@@ -306,6 +299,9 @@ test('i64/u64 BigInt boundaries and Number/BigInt type mismatches', () => {
     assert.strictEqual(functions.add_i64(I64_MIN, 0n), I64_MIN);
     assert.strictEqual(functions.add_u64(U64_MAX, 0n), U64_MAX);
     assert.strictEqual(functions.add_u64(0n, 0n), 0n);
+    assert.strictEqual(functions.add_i64(Number.MAX_SAFE_INTEGER, 0), BigInt(Number.MAX_SAFE_INTEGER));
+    assert.strictEqual(functions.add_i64(Number.MIN_SAFE_INTEGER, 0), BigInt(Number.MIN_SAFE_INTEGER));
+    assert.strictEqual(functions.add_u64(Number.MAX_SAFE_INTEGER, 0), BigInt(Number.MAX_SAFE_INTEGER));
 
     const expect = { code: 'ERR_INVALID_ARG_VALUE' };
     assert.throws(() => functions.add_i64(I64_MAX + 1n, 0n), expect);
@@ -313,7 +309,16 @@ test('i64/u64 BigInt boundaries and Number/BigInt type mismatches', () => {
     assert.throws(() => functions.add_u64(U64_MAX + 1n, 0n), expect);
     assert.throws(() => functions.add_u64(-1n, 0n), expect);
 
-    assert.throws(() => functions.add_i64(1, 2n), expect);
+    assert.throws(() => functions.add_i64(Number.MAX_SAFE_INTEGER + 1, 0), expect);
+    assert.throws(() => functions.add_i64(Number.MIN_SAFE_INTEGER - 1, 0), expect);
+    assert.throws(() => functions.add_i64(1.5, 0), expect);
+    assert.throws(() => functions.add_i64(Number.NaN, 0), expect);
+    assert.throws(() => functions.add_i64(Number.POSITIVE_INFINITY, 0), expect);
+    assert.throws(() => functions.add_u64(-1, 0), expect);
+    assert.throws(() => functions.add_u64(Number.MAX_SAFE_INTEGER + 1, 0), expect);
+    assert.throws(() => functions.add_u64(1.5, 0), expect);
+    assert.throws(() => functions.add_u64(Number.NaN, 0), expect);
+    assert.throws(() => functions.add_u64(Number.POSITIVE_INFINITY, 0), expect);
     assert.throws(() => functions.add_i64(1n, '2'), expect);
   } finally {
     lib.close();
@@ -348,65 +353,21 @@ test('char type picks signed/unsigned range based on host ABI', () => {
   }
 });
 
-test('SB metadata is Symbol-keyed, attribute-hardened, and not leaked onto the wrapper', () => {
-  const rawLib = new ffiBinding.DynamicLibrary(libraryPath);
+test('function wrappers expose only pointer metadata', () => {
+  const { lib, functions } = ffi.dlopen(libraryPath, {
+    add_i32: { return: 'i32', arguments: ['i32', 'i32'] },
+    identity_pointer: { return: 'pointer', arguments: ['pointer'] },
+  });
   try {
-    const rawFn = rawGetFunctionUnpatched.call(rawLib, 'add_i32', { return: 'i32', arguments: ['i32', 'i32'] });
-
-    for (const [name, sym] of [
-      ['kSbSharedBuffer', kSbSharedBuffer],
-      ['kSbInvokeSlow', kSbInvokeSlow],
-      ['kSbArguments', kSbArguments],
-      ['kSbReturn', kSbReturn],
-    ]) {
-      assert.strictEqual(typeof sym, 'symbol', `${name} must be a Symbol`);
-    }
-
-    // Numeric-only signature: kSbInvokeSlow absent; the rest present and hardened.
-    for (const [name, sym] of [
-      ['kSbSharedBuffer', kSbSharedBuffer],
-      ['kSbArguments', kSbArguments],
-      ['kSbReturn', kSbReturn],
-    ]) {
-      const desc = Object.getOwnPropertyDescriptor(rawFn, sym);
-      assert.ok(desc !== undefined, `${name} missing on pure-numeric SB function`);
-      assert.strictEqual(desc.enumerable, false);
-      assert.strictEqual(desc.configurable, false);
-      assert.strictEqual(desc.writable, false);
-    }
-    assert.strictEqual(Object.getOwnPropertyDescriptor(rawFn, kSbInvokeSlow), undefined);
-
-    // Pointer signature: kSbInvokeSlow must exist (and be hardened).
-    const rawPtrFn = rawGetFunctionUnpatched.call(rawLib, 'identity_pointer', {
-      return: 'pointer',
-      arguments: ['pointer'],
-    });
-    const slowDesc = Object.getOwnPropertyDescriptor(rawPtrFn, kSbInvokeSlow);
-    assert.ok(slowDesc !== undefined);
-    assert.strictEqual(slowDesc.enumerable, false);
-    assert.strictEqual(slowDesc.configurable, false);
-    assert.strictEqual(slowDesc.writable, false);
-
-    assert.deepStrictEqual(Object.keys(rawFn), ['pointer']);
-    const ownSyms = Object.getOwnPropertySymbols(rawFn);
-    assert.ok(ownSyms.includes(kSbSharedBuffer));
-    assert.ok(ownSyms.includes(kSbArguments));
-    assert.ok(ownSyms.includes(kSbReturn));
-
-    // Internals must not be forwarded by `inheritMetadata`.
-    const { lib, functions } = ffi.dlopen(libraryPath, {
-      add_i32: { return: 'i32', arguments: ['i32', 'i32'] },
-    });
-    try {
-      assert.strictEqual(functions.add_i32[kSbSharedBuffer], undefined);
-      assert.strictEqual(functions.add_i32[kSbInvokeSlow], undefined);
-      assert.strictEqual(functions.add_i32[kSbArguments], undefined);
-      assert.strictEqual(functions.add_i32[kSbReturn], undefined);
-    } finally {
-      lib.close();
+    for (const fn of [functions.add_i32, functions.identity_pointer]) {
+      assert.deepStrictEqual(Object.keys(fn), ['pointer']);
+      assert.deepStrictEqual(Object.getOwnPropertySymbols(fn), []);
+      const descriptor = Object.getOwnPropertyDescriptor(fn, 'pointer');
+      assert.ok(descriptor !== undefined);
+      assert.strictEqual(typeof descriptor.value, 'bigint');
     }
   } finally {
-    rawLib.close();
+    lib.close();
   }
 });
 
