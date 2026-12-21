@@ -9,9 +9,7 @@ export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-was
 
 export declare class NativeFunction {
   constructor(pointer: bigint, argTypes: Array<FfiKind>, returnType: FfiKind)
-  callNumber(args: Array<unknown>): number
-  callBigint(args: Array<unknown>): bigint
-  callVoid(args: Array<unknown>): void
+  call(args: Array<unknown>): unknown
 }
 
 export declare function arrayBufferFromPointer(pointer: bigint, length: number, copy: boolean): ArrayBuffer

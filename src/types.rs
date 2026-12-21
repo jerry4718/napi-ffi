@@ -124,9 +124,18 @@ impl ConversionError {
 }
 
 pub(crate) trait TypedType: Send + Sync {
-  fn size(&self) -> usize;
-  fn align(&self) -> usize;
+  type RustType;
+
+  fn size(&self) -> usize {
+    size_of::<Self::RustType>()
+  }
+
+  fn align(&self) -> usize {
+    align_of::<Self::RustType>()
+  }
+
   fn ffi_type(&self) -> Type;
+
   fn is_void(&self) -> bool {
     false
   }
@@ -140,14 +149,6 @@ pub(crate) trait TypedType: Send + Sync {
     context: &mut ConvertContext<'_>,
     pointer: *mut c_void,
   ) -> std::result::Result<(), ConversionError>;
-
-  unsafe fn read_number(&self, _pointer: *const c_void) -> Option<f64> {
-    None
-  }
-
-  unsafe fn read_bigint(&self, _pointer: *const c_void) -> Option<BigInt> {
-    None
-  }
 }
 
 unsafe fn read_abi_value<T: Copy>(pointer: *const c_void) -> T {
@@ -168,20 +169,6 @@ fn number_value(
     return Err(context.fail(message));
   }
   unsafe { value.cast::<f64>() }.map_err(|_| context.fail(message))
-}
-
-fn integer_number(
-  value: &Unknown,
-  context: &ConvertContext<'_>,
-  message: &str,
-  min: f64,
-  max: f64,
-) -> std::result::Result<f64, ConversionError> {
-  let number = number_value(value, context, message)?;
-  if !number.is_finite() || number.floor() != number || number < min || number > max {
-    return Err(context.fail(message));
-  }
-  Ok(number)
 }
 
 fn int64_value(
@@ -294,6 +281,8 @@ fn pointer_address(
 }
 
 impl TypedType for TypedVoid {
+  type RustType = ();
+
   fn size(&self) -> usize {
     0
   }
@@ -330,230 +319,82 @@ impl TypedType for TypedVoid {
   }
 }
 
-impl TypedType for TypedInt8 {
-  fn size(&self) -> usize {
-    size_of::<i8>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<i8>()
-  }
-
-  fn ffi_type(&self) -> Type {
-    Type::i8()
-  }
-
-  unsafe fn read_js(&self, env: &Env, pointer: *const c_void) -> Result<Unknown<'static>> {
-    let value = unsafe { read_abi_value::<i8>(pointer) };
-    low::to_unknown(env, value as f64)
-  }
-
-  unsafe fn write_js(
-    &self,
-    _env: &Env,
-    value: &Unknown,
-    context: &mut ConvertContext<'_>,
-    pointer: *mut c_void,
-  ) -> std::result::Result<(), ConversionError> {
-    let number = integer_number(value, context, "must be an int8", -128.0, 127.0)?;
-    unsafe { write_abi_value(pointer, number as i8) };
-    Ok(())
-  }
-
-  unsafe fn read_number(&self, pointer: *const c_void) -> Option<f64> {
-    unsafe { Some(read_abi_value::<i8>(pointer) as f64) }
-  }
+trait MinMax {
+  const MIN: f64;
+  const MAX: f64;
 }
 
-impl TypedType for TypedUint8 {
-  fn size(&self) -> usize {
-    size_of::<u8>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<u8>()
-  }
-
-  fn ffi_type(&self) -> Type {
-    Type::u8()
-  }
-
-  unsafe fn read_js(&self, env: &Env, pointer: *const c_void) -> Result<Unknown<'static>> {
-    let value = unsafe { read_abi_value::<u8>(pointer) };
-    low::to_unknown(env, value as f64)
-  }
-
-  unsafe fn write_js(
-    &self,
-    _env: &Env,
-    value: &Unknown,
-    context: &mut ConvertContext<'_>,
-    pointer: *mut c_void,
-  ) -> std::result::Result<(), ConversionError> {
-    let number = integer_number(value, context, "must be a uint8", 0.0, 255.0)?;
-    unsafe { write_abi_value(pointer, number as u8) };
-    Ok(())
-  }
-
-  unsafe fn read_number(&self, pointer: *const c_void) -> Option<f64> {
-    unsafe { Some(read_abi_value::<u8>(pointer) as f64) }
-  }
+macro_rules! min_max {
+    ( $($ident:ty),+ ) => {
+      $(
+        impl MinMax for $ident {
+          const MAX: f64 = Self::MAX as f64;
+          const MIN: f64 = Self::MIN as f64;
+        }
+      )+
+    };
 }
 
-impl TypedType for TypedInt16 {
-  fn size(&self) -> usize {
-    size_of::<i16>()
-  }
+min_max!( i8, u8, i16, u16, i32, u32, f32, f64 );
 
-  fn align(&self) -> usize {
-    align_of::<i16>()
+fn integer_number<T>(
+  value: &Unknown,
+  context: &ConvertContext<'_>,
+  message: &str,
+) -> std::result::Result<f64, ConversionError>
+where
+    f64: From<T>,
+    T: MinMax,
+{
+  let number = number_value(value, context, message)?;
+  if !number.is_finite() || number.floor() != number || number < T::MIN || number > T::MAX {
+    return Err(context.fail(message));
   }
-
-  fn ffi_type(&self) -> Type {
-    Type::i16()
-  }
-
-  unsafe fn read_js(&self, env: &Env, pointer: *const c_void) -> Result<Unknown<'static>> {
-    let value = unsafe { read_abi_value::<i16>(pointer) };
-    low::to_unknown(env, value as f64)
-  }
-
-  unsafe fn write_js(
-    &self,
-    _env: &Env,
-    value: &Unknown,
-    context: &mut ConvertContext<'_>,
-    pointer: *mut c_void,
-  ) -> std::result::Result<(), ConversionError> {
-    let number = integer_number(value, context, "must be an int16", -32768.0, 32767.0)?;
-    unsafe { write_abi_value(pointer, number as i16) };
-    Ok(())
-  }
-
-  unsafe fn read_number(&self, pointer: *const c_void) -> Option<f64> {
-    unsafe { Some(read_abi_value::<i16>(pointer) as f64) }
-  }
+  Ok(number)
 }
 
-impl TypedType for TypedUint16 {
-  fn size(&self) -> usize {
-    size_of::<u16>()
-  }
+macro_rules! auto {
+    ($($tag: ident, $ty: ident, $must: literal);+ $(;)?) => {
+      $(
+        impl TypedType for $tag {
+          type RustType = $ty;
 
-  fn align(&self) -> usize {
-    align_of::<u16>()
-  }
+          fn ffi_type(&self) -> Type {
+            Type::$ty()
+          }
 
-  fn ffi_type(&self) -> Type {
-    Type::u16()
-  }
+          unsafe fn read_js(&self, env: &Env, pointer: *const c_void) -> Result<Unknown<'static>> {
+            let value = unsafe { read_abi_value::<$ty>(pointer) };
+            low::to_unknown(env, value as f64)
+          }
 
-  unsafe fn read_js(&self, env: &Env, pointer: *const c_void) -> Result<Unknown<'static>> {
-    let value = unsafe { read_abi_value::<u16>(pointer) };
-    low::to_unknown(env, value as f64)
-  }
-
-  unsafe fn write_js(
-    &self,
-    _env: &Env,
-    value: &Unknown,
-    context: &mut ConvertContext<'_>,
-    pointer: *mut c_void,
-  ) -> std::result::Result<(), ConversionError> {
-    let number = integer_number(value, context, "must be a uint16", 0.0, 65535.0)?;
-    unsafe { write_abi_value(pointer, number as u16) };
-    Ok(())
-  }
-
-  unsafe fn read_number(&self, pointer: *const c_void) -> Option<f64> {
-    unsafe { Some(read_abi_value::<u16>(pointer) as f64) }
-  }
+          unsafe fn write_js(
+            &self,
+            _env: &Env,
+            value: &Unknown,
+            context: &mut ConvertContext<'_>,
+            pointer: *mut c_void,
+          ) -> std::result::Result<(), ConversionError> {
+            let number = integer_number::<$ty>(value, context, $must)?;
+            unsafe { write_abi_value(pointer, number as $ty) };
+            Ok(())
+          }
+        }
+      )+
+    };
 }
 
-impl TypedType for TypedInt32 {
-  fn size(&self) -> usize {
-    size_of::<i32>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<i32>()
-  }
-
-  fn ffi_type(&self) -> Type {
-    Type::i32()
-  }
-
-  unsafe fn read_js(&self, env: &Env, pointer: *const c_void) -> Result<Unknown<'static>> {
-    let value = unsafe { read_abi_value::<i32>(pointer) };
-    low::to_unknown(env, value as f64)
-  }
-
-  unsafe fn write_js(
-    &self,
-    _env: &Env,
-    value: &Unknown,
-    context: &mut ConvertContext<'_>,
-    pointer: *mut c_void,
-  ) -> std::result::Result<(), ConversionError> {
-    let number = integer_number(
-      value,
-      context,
-      "must be an int32",
-      -2147483648.0,
-      2147483647.0,
-    )?;
-    unsafe { write_abi_value(pointer, number as i32) };
-    Ok(())
-  }
-
-  unsafe fn read_number(&self, pointer: *const c_void) -> Option<f64> {
-    unsafe { Some(read_abi_value::<i32>(pointer) as f64) }
-  }
-}
-
-impl TypedType for TypedUint32 {
-  fn size(&self) -> usize {
-    size_of::<u32>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<u32>()
-  }
-
-  fn ffi_type(&self) -> Type {
-    Type::u32()
-  }
-
-  unsafe fn read_js(&self, env: &Env, pointer: *const c_void) -> Result<Unknown<'static>> {
-    let value = unsafe { read_abi_value::<u32>(pointer) };
-    low::to_unknown(env, value as f64)
-  }
-
-  unsafe fn write_js(
-    &self,
-    _env: &Env,
-    value: &Unknown,
-    context: &mut ConvertContext<'_>,
-    pointer: *mut c_void,
-  ) -> std::result::Result<(), ConversionError> {
-    let number = integer_number(value, context, "must be a uint32", 0.0, 4294967295.0)?;
-    unsafe { write_abi_value(pointer, number as u32) };
-    Ok(())
-  }
-
-  unsafe fn read_number(&self, pointer: *const c_void) -> Option<f64> {
-    unsafe { Some(read_abi_value::<u32>(pointer) as f64) }
-  }
-}
+auto!(
+    TypedInt8, i8, "must be an int8";
+    TypedUint8, u8, "must be a uint8";
+    TypedInt16, i16, "must be an int16";
+    TypedUint16, u16, "must be a uint16";
+    TypedInt32, i32, "must be an int32";
+    TypedUint32, u32, "must be a uint32";
+);
 
 impl TypedType for TypedInt64 {
-  fn size(&self) -> usize {
-    size_of::<i64>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<i64>()
-  }
+  type RustType = i64;
 
   fn ffi_type(&self) -> Type {
     Type::i64()
@@ -575,20 +416,10 @@ impl TypedType for TypedInt64 {
     unsafe { write_abi_value(pointer, value) };
     Ok(())
   }
-
-  unsafe fn read_bigint(&self, pointer: *const c_void) -> Option<BigInt> {
-    unsafe { Some(BigInt::from(read_abi_value::<i64>(pointer))) }
-  }
 }
 
 impl TypedType for TypedUint64 {
-  fn size(&self) -> usize {
-    size_of::<u64>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<u64>()
-  }
+  type RustType = u64;
 
   fn ffi_type(&self) -> Type {
     Type::u64()
@@ -610,20 +441,10 @@ impl TypedType for TypedUint64 {
     unsafe { write_abi_value(pointer, value) };
     Ok(())
   }
-
-  unsafe fn read_bigint(&self, pointer: *const c_void) -> Option<BigInt> {
-    unsafe { Some(BigInt::from(read_abi_value::<u64>(pointer))) }
-  }
 }
 
 impl TypedType for TypedFloat32 {
-  fn size(&self) -> usize {
-    size_of::<f32>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<f32>()
-  }
+  type RustType = f32;
 
   fn ffi_type(&self) -> Type {
     Type::f32()
@@ -645,20 +466,10 @@ impl TypedType for TypedFloat32 {
     unsafe { write_abi_value(pointer, number as f32) };
     Ok(())
   }
-
-  unsafe fn read_number(&self, pointer: *const c_void) -> Option<f64> {
-    unsafe { Some(read_abi_value::<f32>(pointer) as f64) }
-  }
 }
 
 impl TypedType for TypedFloat64 {
-  fn size(&self) -> usize {
-    size_of::<f64>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<f64>()
-  }
+  type RustType = f64;
 
   fn ffi_type(&self) -> Type {
     Type::f64()
@@ -680,20 +491,10 @@ impl TypedType for TypedFloat64 {
     unsafe { write_abi_value(pointer, number) };
     Ok(())
   }
-
-  unsafe fn read_number(&self, pointer: *const c_void) -> Option<f64> {
-    unsafe { Some(read_abi_value::<f64>(pointer)) }
-  }
 }
 
 impl TypedType for TypedPointer {
-  fn size(&self) -> usize {
-    size_of::<usize>()
-  }
-
-  fn align(&self) -> usize {
-    align_of::<usize>()
-  }
+  type RustType = usize;
 
   fn ffi_type(&self) -> Type {
     Type::pointer()
@@ -714,10 +515,6 @@ impl TypedType for TypedPointer {
     let address = pointer_address(env, value, context)?;
     unsafe { write_abi_value(pointer, address) };
     Ok(())
-  }
-
-  unsafe fn read_bigint(&self, pointer: *const c_void) -> Option<BigInt> {
-    unsafe { Some(BigInt::from(read_abi_value::<usize>(pointer) as u64)) }
   }
 }
 

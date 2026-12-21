@@ -185,25 +185,13 @@ function createFunction<S extends FFISignature>(
     parsed.argumentTypes,
     parsed.returnType,
   );
-  let invoke: (args: unknown[]) => unknown;
-  if (parsed.returnType === "void") {
-    invoke = (args) => nativeFunction.callVoid(args);
-  } else if (
-    parsed.returnType === "int64" ||
-    parsed.returnType === "uint64" ||
-    parsed.returnType === "pointer"
-  ) {
-    invoke = (args) => nativeFunction.callBigint(args);
-  } else {
-    invoke = (args) => nativeFunction.callNumber(args);
-  }
   const wrapper = Object.assign(
     (...args: MapFFIArgs<SignatureArguments<S>>): any => {
       if (state.closed) {
         throw libraryClosed();
       }
       try {
-        return invoke(args);
+        return nativeFunction.call(args);
       } catch (error) {
         throw invalidArgValue(errorMessage(error));
       }

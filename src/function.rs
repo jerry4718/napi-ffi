@@ -7,8 +7,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
 use crate::types::{
-  failure, to_u64, ArgumentLayout, ConversionError, ConvertContext, FfiKind, TypedKind,
-  TypedSignature,
+  failure, to_u64, ArgumentLayout, ConversionError, ConvertContext, FfiKind, TypedSignature,
 };
 
 struct AlignedStorage {
@@ -46,12 +45,7 @@ unsafe impl Send for NativeFunction {}
 unsafe impl Sync for NativeFunction {}
 
 impl NativeFunction {
-  fn invoke<T>(
-    &self,
-    env: &Env,
-    args: &[Unknown],
-    read_result: impl FnOnce(&TypedKind, *const c_void) -> Result<T>,
-  ) -> Result<T> {
+  fn invoke(&self, env: &Env, args: &[Unknown]) -> Result<Unknown<'static>> {
     if args.len() != self.signature.arguments.len() {
       return Err(Error::new(
         Status::InvalidArg,
@@ -93,7 +87,7 @@ impl NativeFunction {
         .cif
         .call_return_into(CodePtr(self.pointer as *mut c_void), &ffi_args, ret);
     }
-    read_result(&return_kind, return_storage.as_ptr().cast::<c_void>())
+    unsafe { return_kind.read_js(env, return_storage.as_ptr().cast::<c_void>()) }
   }
 }
 
@@ -117,27 +111,7 @@ impl NativeFunction {
   }
 
   #[napi]
-  pub fn call_number(&self, env: Env, args: Vec<Unknown>) -> Result<f64> {
-    self.invoke(&env, &args, |kind, pointer| {
-      unsafe { kind.read_number(pointer) }.ok_or_else(|| failure("Return value is not a number"))
-    })
-  }
-
-  #[napi]
-  pub fn call_bigint(&self, env: Env, args: Vec<Unknown>) -> Result<BigInt> {
-    self.invoke(&env, &args, |kind, pointer| {
-      unsafe { kind.read_bigint(pointer) }.ok_or_else(|| failure("Return value is not a bigint"))
-    })
-  }
-
-  #[napi]
-  pub fn call_void(&self, env: Env, args: Vec<Unknown>) -> Result<()> {
-    self.invoke(&env, &args, |kind, _pointer| {
-      if kind.is_void() {
-        Ok(())
-      } else {
-        Err(failure("Return value is not void"))
-      }
-    })
+  pub fn call(&self, env: Env, args: Vec<Unknown>) -> Result<Unknown<'static>> {
+    self.invoke(&env, &args)
   }
 }
