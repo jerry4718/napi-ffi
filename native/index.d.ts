@@ -7,16 +7,16 @@
  */
 export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'
 
+export declare class NativeFunction {
+  constructor(pointer: bigint, argTypes: Array<FfiKind>, returnType: FfiKind)
+  callNumber(args: Array<unknown>): number
+  callBigint(args: Array<unknown>): bigint
+  callVoid(args: Array<unknown>): void
+}
+
 export declare function arrayBufferFromPointer(pointer: bigint, length: number, copy: boolean): ArrayBuffer
 
 export declare function bufferFromPointer(pointer: bigint, length: number, copy: boolean): Buffer
-
-export declare function call(pointer: bigint, returnType: FfiKind, argTypes: Array<FfiKind>, args: Array<Buffer>): Buffer
-
-export interface CallbackResult {
-  status: number
-  data?: Buffer
-}
 
 export declare function charIsSigned(): boolean
 
@@ -69,7 +69,7 @@ export declare function readUint64(pointer: bigint): bigint
 
 export declare function readUint8(pointer: bigint): number
 
-export declare function registerCallback(argTypes: Array<FfiKind>, returnType: FfiKind, callback: (arg0: Array<Buffer>) => CallbackResult): bigint
+export declare function registerCallback(argTypes: Array<FfiKind>, returnType: FfiKind, callback: (arg0: Array<unknown>) => Array<unknown>): bigint
 
 export declare function resolveSymbol(handle: bigint, name: string): bigint
 

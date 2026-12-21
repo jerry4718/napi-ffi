@@ -4,7 +4,6 @@ use std::os::raw::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use libffi::middle::{Arg, CodePtr, Ret};
 #[cfg(unix)]
 use libloading::os::unix::Library as UnixLibrary;
 use libloading::Error as LoadError;
@@ -12,7 +11,7 @@ use libloading::Library;
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
-use crate::types::{build_cif, failure, lock, to_u64, FfiKind};
+use crate::types::{failure, lock, to_u64};
 
 type LibraryEntry = (Option<String>, Library);
 
@@ -73,43 +72,4 @@ pub fn resolve_symbol(handle: BigInt, name: String) -> Result<u64> {
   let symbol = unsafe { library.get::<*const c_void>(name.as_str()) }
     .map_err(|error| failure(describe_library_error("dlsym", &error)))?;
   Ok(*symbol as usize as u64)
-}
-
-#[napi]
-pub fn call(
-  pointer: BigInt,
-  return_type: FfiKind,
-  arg_types: Vec<FfiKind>,
-  args: Vec<Buffer>,
-) -> Result<Buffer> {
-  let address = to_u64(&pointer)?;
-  if address == 0 {
-    return Err(failure("Invalid function pointer"));
-  }
-  if args.len() != arg_types.len() {
-    return Err(Error::new(Status::InvalidArg, "Invalid argument count"));
-  }
-  let cif = build_cif(&arg_types, return_type)?;
-
-  let ffi_args = args
-    .iter()
-    .map(|slot| unsafe { Arg::new(&*slot.as_ptr()) })
-    .collect::<Vec<_>>();
-
-  let mut storage: [u64; 2] = [0; 2];
-  let result = if return_type == FfiKind::Void {
-    Ret::void()
-  } else {
-    Ret::new(&mut storage)
-  };
-  unsafe {
-    cif.call_return_into(CodePtr(address as *mut c_void), &ffi_args, result);
-  }
-
-  let output = if return_type == FfiKind::Void {
-    Vec::new()
-  } else {
-    storage[0].to_ne_bytes().to_vec()
-  };
-  Ok(output.into())
 }
