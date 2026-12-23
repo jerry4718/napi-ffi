@@ -289,7 +289,7 @@ export class DynamicLibrary {
     this.close();
   }
 
-  getFunction<S extends FFISignature>(
+  getFunction<const S extends FFISignature>(
     name: string,
     signature: S,
   ): ForeignFunction<S> {
@@ -320,7 +320,7 @@ export class DynamicLibrary {
     return fn;
   }
 
-  toFunction<S extends FFISignature>(
+  toFunction<const S extends FFISignature>(
     pointer: bigint,
     signature: S,
   ): ForeignFunction<S> {
@@ -344,7 +344,7 @@ export class DynamicLibrary {
   }
 
   getFunctions(): Record<string, ForeignFunction<unknown>>;
-  getFunctions<T extends Definitions>(definitions: T): ResolvedFunctions<T>;
+  getFunctions<const T extends Definitions>(definitions: T): ResolvedFunctions<T>;
   getFunctions(definitions?: Definitions): unknown {
     const state = this.#state;
     if (state.closed) {
@@ -445,7 +445,7 @@ export class DynamicLibrary {
   }
 
   registerCallback(callback: () => void): bigint;
-  registerCallback<S extends FFISignature>(
+  registerCallback<const S extends FFISignature>(
     signature: S,
     callback: (
       ...args: MapFFIArgs<SignatureArguments<S>>

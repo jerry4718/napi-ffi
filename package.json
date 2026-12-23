@@ -70,12 +70,13 @@
   },
   "scripts": {
     "artifacts": "napi artifacts",
-    "bench": "node --experimental-ffi --import @oxc-node/core/register benchmark/bench.ts",
+    "bench": "npm run build:bench-fixture && node --experimental-ffi --import @oxc-node/core/register benchmark/bench.ts",
     "build": "pnpm run build:native && tsdown",
     "build:debug": "pnpm run build:native:debug && tsdown",
     "build:native": "napi build --platform --release --strip --output-dir native --js index.cjs --dts index.d.ts",
     "build:native:debug": "napi build --platform --output-dir native --js index.cjs --dts index.d.ts",
     "build:ffi-fixture": "node scripts/build-ffi-fixture.js",
+    "build:bench-fixture": "node scripts/build-bench-fixture.js",
     "format": "run-p format:oxfmt format:rs",
     "format:oxfmt": "oxfmt",
     "format:rs": "cargo fmt",
@@ -85,6 +86,7 @@
     "lint": "oxlint",
     "prepublishOnly": "napi prepublish -t npm",
     "test": "ava",
+    "typecheck": "tsc --noEmit -p typecheck/tsconfig.json",
     "version": "napi version"
   },
   "devDependencies": {

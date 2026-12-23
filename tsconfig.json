@@ -11,5 +11,5 @@
     "types": ["node"]
   },
   "include": ["native/*.ts", "src-js/*.ts"],
-  "exclude": ["node_modules", "benchmark", "__test__"]
+  "exclude": ["node_modules", "benchmark", "__test__", "typecheck"]
 }

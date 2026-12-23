@@ -524,7 +524,7 @@ function emptyFunctions(): Record<string, never> {
 }
 
 export function dlopen(path?: Nullable<string>): DlOpenResult
-export function dlopen<T extends Definitions>(
+export function dlopen<const T extends Definitions>(
   path: Optional<Nullable<string>>,
   definitions: T,
 ): DlOpenResult<T>
