@@ -1,42 +1,49 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
-const { queryObjects } = require('node:v8');
+import assert from 'node:assert';
+import { queryObjects } from 'node:v8';
+import * as ffi from '@mmty/napi-ffi';
+import * as common from '../common/index.ts';
+import { test } from '../common/test.ts';
 
-const common = require('../common');
-const ffi = require('@mmty/napi-ffi');
-const { libraryPath } = require('../common');
-
-const stringSurvivesTest = common.isSunOS ? test.skip : test;
+const { libraryPath } = common;
+const kSbSharedBuffer = Symbol('kSbSharedBuffer');
 
 test('fast FFI accepts buffer and arraybuffer arguments natively', () => {
   const lib = new ffi.DynamicLibrary(libraryPath);
-  const firstByteBuffer = lib.getFunction('first_byte', {
-    arguments: ['buffer'],
-    return: 'u8',
-  });
-  const firstByteArrayBuffer = lib.getFunction('first_byte', {
-    arguments: ['arraybuffer'],
-    return: 'u8',
-  });
-  const pointerToUsize = lib.getFunction('pointer_to_usize', {
-    arguments: ['pointer'],
-    return: 'u64',
-  });
-  const sumBuffer = lib.getFunction('sum_buffer', {
-    arguments: ['buffer', 'u64'],
-    return: 'u64',
-  });
+  const functions = {
+    first_byte_buffer: lib.getFunction('first_byte', {
+      arguments: ['buffer'],
+      return: 'u8',
+    }),
+    first_byte_arraybuffer: lib.getFunction('first_byte', {
+      arguments: ['arraybuffer'],
+      return: 'u8',
+    }),
+    pointer_to_usize: lib.getFunction('pointer_to_usize', {
+      arguments: ['pointer'],
+      return: 'u64',
+    }),
+    sum_buffer: {
+      arguments: ['buffer', 'u64'],
+      return: 'u64',
+    },
+  };
+  functions.sum_buffer = lib.getFunction('sum_buffer', functions.sum_buffer);
 
   try {
     const bytes = Buffer.from([1, 2, 3, 4]);
     const ab = Uint8Array.from([5, 6, 7, 8]).buffer;
 
-    assert.strictEqual(firstByteBuffer(bytes), 1);
-    assert.strictEqual(firstByteArrayBuffer(ab), 5);
-    assert.strictEqual(pointerToUsize(bytes), ffi.getRawPointer(bytes));
-    assert.strictEqual(sumBuffer(bytes, BigInt(bytes.length)), 10n);
+    assert.strictEqual(functions.first_byte_buffer(bytes), 1);
+    assert.strictEqual(functions.first_byte_arraybuffer(ab), 5);
+    assert.strictEqual(
+      functions.pointer_to_usize(bytes), ffi.getRawPointer(bytes));
+    assert.strictEqual(functions.sum_buffer(bytes, BigInt(bytes.length)), 10n);
+
+    if (process.arch === 'arm64') {
+      assert.strictEqual(functions.first_byte_buffer[kSbSharedBuffer], undefined);
+      assert.strictEqual(functions.sum_buffer[kSbSharedBuffer], undefined);
+      assert.strictEqual(functions.pointer_to_usize[kSbSharedBuffer], undefined);
+    }
   } finally {
     lib.close();
   }
@@ -66,7 +73,7 @@ test('optimized pointer arguments reject direct SharedArrayBuffers', () => {
   const shared = new SharedArrayBuffer(1);
   const expected = { code: 'ERR_INVALID_ARG_VALUE' };
 
-  function callFirstByte(value: unknown) {
+  function callFirstByte(value) {
     return firstByte(value);
   }
 
@@ -94,7 +101,7 @@ test('optimized buffer calls do not retain handles', () => {
   // synchronous run ends, so count live backing stores after the calls.
   class TrackedArrayBuffer extends ArrayBuffer {}
 
-  function callFirstByte(view: unknown) {
+  function callFirstByte(view) {
     return functions.first_byte(view);
   }
 
@@ -108,14 +115,18 @@ test('optimized buffer calls do not retain handles', () => {
     for (let i = 0; i < 100; i++) {
       callFirstByte(new Uint8Array(new TrackedArrayBuffer(1)));
     }
-    assert.strictEqual(queryObjects(TrackedArrayBuffer, { format: 'count' }), 0);
+    assert.strictEqual(
+      queryObjects(TrackedArrayBuffer, { format: 'count' }), 0);
   } finally {
     eval('%WaitForBackgroundOptimization()');
     lib.close();
   }
 });
 
-stringSurvivesTest('fast FFI string buffers survive reentrant callbacks', () => {
+test('fast FFI string buffers survive reentrant callbacks', {
+  // Bundled libffi callbacks crash on SmartOS.
+  skip: common.isSunOS
+}, () => {
   const { lib, functions } = ffi.dlopen(libraryPath, {
     safe_strlen: { arguments: ['string'], return: 'i32' },
     string_survives_callback: {
@@ -123,13 +134,14 @@ stringSurvivesTest('fast FFI string buffers survive reentrant callbacks', () => 
       return: 'i32',
     },
   });
-  let nestedLength = 0;
+  let nestedLength;
   const callback = lib.registerCallback(() => {
     nestedLength = functions.safe_strlen('inner string');
   });
 
   try {
-    assert.strictEqual(functions.string_survives_callback('outer string', callback), 1);
+    assert.strictEqual(
+      functions.string_survives_callback('outer string', callback), 1);
     assert.strictEqual(nestedLength, 12);
   } finally {
     lib.unregisterCallback(callback);
@@ -170,15 +182,15 @@ test('optimized buffer signatures preserve pointer-like conversions', () => {
     return: 'u64',
   });
 
-  function callPointer(value: unknown) {
+  function callPointer(value) {
     return asPointer(value);
   }
 
-  function callBuffer(value: unknown) {
+  function callBuffer(value) {
     return asBuffer(value);
   }
 
-  function callArrayBuffer(value: unknown) {
+  function callArrayBuffer(value) {
     return asArrayBuffer(value);
   }
 
@@ -232,7 +244,7 @@ test('multi-argument buffer signatures accept pointer BigInts', () => {
 
     // The two-argument wrapper must treat a raw address like the buffer it
     // came from, matching both the single-argument fast path and the slow
-    // paths of the reference implementation.
+    // paths in src/ffi/types.cc.
     assert.strictEqual(functions.sum_buffer(pointer, length), 10n);
     assert.strictEqual(functions.sum_buffer(bytes, length), 10n);
     assert.strictEqual(functions.sum_buffer(0n, length), 0n);

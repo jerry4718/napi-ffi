@@ -3,7 +3,10 @@
   "compilerOptions": {
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "outDir": "lib"
+    "outDir": "lib",
+    "allowImportingTsExtensions": true,
+    "strict": false,
+    "noEmit": true
   },
   "include": ["./**/*.ts", "../dist/*"],
   "exclude": ["lib"]

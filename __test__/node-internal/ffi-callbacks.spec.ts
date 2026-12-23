@@ -1,11 +1,9 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
+import assert from 'node:assert';
+import * as ffi from '@mmty/napi-ffi';
+import * as common from '../common/index.ts';
+import { test } from '../common/test.ts';
 
-const common = require('../common');
-const ffi = require('@mmty/napi-ffi');
-const { cString, fixtureSymbols, libraryPath } = require('../common');
+const { cString, fixtureSymbols, libraryPath } = common;
 
 function getLibrary() {
   return ffi.dlopen(libraryPath, fixtureSymbols);
@@ -14,10 +12,18 @@ function getLibrary() {
 test('ffi callbacks can be registered and invoked', () => {
   const { lib, functions: symbols } = getLibrary();
   const seen = [];
-  const intCallback = lib.registerCallback({ arguments: ['i32'], return: 'i32' }, (value) => value * 2);
-  const stringCallback = lib.registerCallback({ arguments: ['pointer'], return: 'void' }, (ptr) =>
-    seen.push(ffi.toString(ptr)));
-  const binaryCallback = lib.registerCallback({ arguments: ['i32', 'i32'], return: 'i32' }, (a, b) => a + b);
+  const intCallback = lib.registerCallback(
+    { arguments: ['i32'], return: 'i32' },
+    (value) => value * 2
+  );
+  const stringCallback = lib.registerCallback(
+    { arguments: ['pointer'], return: 'void' },
+    (ptr) => seen.push(ffi.toString(ptr))
+  );
+  const binaryCallback = lib.registerCallback(
+    { arguments: ['i32', 'i32'], return: 'i32' },
+    (a, b) => a + b
+  );
 
   try {
     assert.strictEqual(symbols.call_int_callback(intCallback, 21), 42);
@@ -49,10 +55,13 @@ test('ffi callback ref and unref APIs work', () => {
   const voidCallback = lib.registerCallback(() => {
     called = true;
   });
-  const countingCallback = lib.registerCallback({ arguments: ['i32'], return: 'i32' }, (value) => {
-    values.push(value);
-    return 0;
-  });
+  const countingCallback = lib.registerCallback(
+    { arguments: ['i32'], return: 'i32' },
+    (value) => {
+      values.push(value);
+      return 0;
+    }
+  );
   assert.throws(() => lib.registerCallback(() => {}, { arguments: ['i32'], return: 'i32' }), {
     code: 'ERR_INVALID_ARG_TYPE',
     message: 'Callback must be the last argument',
@@ -77,8 +86,9 @@ test('ffi callback ref and unref APIs work', () => {
   }
 });
 
-const drainTest = common.isWindows ? test.skip : test;
-drainTest('ffi callbacks drain nextTick and microtasks only from the event loop', async () => {
+test('ffi callbacks drain nextTick and microtasks only from the event loop', {
+  skip: common.isWindows
+}, async () => {
   const { lib, functions: symbols } = getLibrary();
   let ran = false;
   const syncCallback = lib.registerCallback(

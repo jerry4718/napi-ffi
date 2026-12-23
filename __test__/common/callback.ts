@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 
-import { nodeProcessAborted } from "./index";
+import { nodeProcessAborted } from "./index.ts";
 
 const require = createRequire(import.meta.url);
 

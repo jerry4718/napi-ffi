@@ -1,8 +1,8 @@
-import test from 'ava';
 import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { test } from '../common/test.ts';
+import { assertAborts } from '../common/callback.ts';
 
-const { assertAborts } = require('../common/callback');
+const require = createRequire(import.meta.url);
 
 test('ffi aborts on cross-thread callback invocation', () => {
   const ffiPath = JSON.stringify(require.resolve('@mmty/napi-ffi'));

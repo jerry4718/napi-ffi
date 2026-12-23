@@ -1,10 +1,7 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
-
-const ffi = require('@mmty/napi-ffi');
-const { libraryPath } = require('../common');
+import assert from 'node:assert';
+import * as ffi from '@mmty/napi-ffi';
+import { libraryPath } from '../common/index.ts';
+import { test } from '../common/test.ts';
 
 // Regression test: 'void' as a parameter type should throw ERR_INVALID_ARG_VALUE
 // instead of triggering an internal assertion.

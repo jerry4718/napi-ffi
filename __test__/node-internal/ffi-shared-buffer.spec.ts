@@ -1,19 +1,16 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import assert from 'node:assert';
+import { endianness } from 'node:os';
+import * as ffi from '@mmty/napi-ffi';
+import * as common from '../common/index.ts';
+import { test } from '../common/test.ts';
 // Flags:  --expose-internals
-const common = require('../common');
 
-const assert = require('node:assert');
-const { endianness } = require('node:os');
+const { libraryPath } = common;
 
 if (endianness() === 'BE') {
   common.skip('shared-buffer FFI is disabled on big-endian hosts');
 }
 
-const ffi = require('@mmty/napi-ffi');
-
-const { libraryPath } = require('../common');
 
 test('numeric-only i32 function uses SB path', () => {
   const { lib, functions } = ffi.dlopen(libraryPath, {
@@ -60,7 +57,7 @@ test('f32/f64 round-trip', () => {
   }
 });
 
-test('i64/u64 BigInt round-trip', () => {
+test('i64/u64 Number and BigInt round-trip', () => {
   const { lib, functions } = ffi.dlopen(libraryPath, {
     add_i64: { return: 'i64', arguments: ['i64', 'i64'] },
     add_u64: { return: 'u64', arguments: ['u64', 'u64'] },
@@ -68,6 +65,10 @@ test('i64/u64 BigInt round-trip', () => {
   try {
     assert.strictEqual(functions.add_i64(10n, 20n), 30n);
     assert.strictEqual(functions.add_u64(10n, 20n), 30n);
+    assert.strictEqual(functions.add_i64(10, 20), 30n);
+    assert.strictEqual(functions.add_u64(10, 20), 30n);
+    assert.strictEqual(functions.add_i64(-10, 20n), 10n);
+    assert.strictEqual(functions.add_u64(10n, 20), 30n);
   } finally {
     lib.close();
   }
@@ -122,14 +123,13 @@ test('pointer args: fast path (BigInt/null) and slow-path fallback (Buffer/Array
   }
 });
 
-test('string pointer uses slow-path fallback', () => {
+test('string pointer uses shared-buffer pointer conversion', () => {
   const { lib, functions } = ffi.dlopen(libraryPath, {
     string_length: { return: 'u64', arguments: ['pointer'] },
     safe_strlen: { return: 'i32', arguments: ['string'] },
   });
   try {
     assert.strictEqual(functions.string_length('hello'), 5n);
-    // strlen(NULL) is UB, so use a NUL-terminated Buffer for the fast path.
     assert.strictEqual(functions.string_length(Buffer.from('world\0')), 5n);
     assert.strictEqual(functions.safe_strlen('hello'), 5);
     assert.strictEqual(functions.safe_strlen(null), -1);
@@ -163,11 +163,14 @@ test('reentrancy across two FFI symbols', () => {
 
   let callDepth = 0;
   let innerResult = -1;
-  const callback = lib.registerCallback({ return: 'i32', arguments: ['i32'] }, (x) => {
-    callDepth++;
-    if (callDepth === 1) innerResult = functions.add_i32(x, 100);
-    return x * 2;
-  });
+  const callback = lib.registerCallback(
+    { return: 'i32', arguments: ['i32'] },
+    (x) => {
+      callDepth++;
+      if (callDepth === 1) innerResult = functions.add_i32(x, 100);
+      return x * 2;
+    }
+  );
 
   try {
     const outer = functions.call_int_callback(callback, 7);
@@ -206,10 +209,10 @@ test('arity 7+ uses the generic rest-params branch', () => {
   });
   try {
     assert.strictEqual(functions.sum_7_i32(1, 2, 3, 4, 5, 6, 7), 28);
-    assert.throws(() => functions.sum_7_i32(1, 2, 3, 4, 5, 6), {
-      code: 'ERR_INVALID_ARG_VALUE',
-      message: /expected 7, got 6/,
-    });
+    assert.throws(
+      () => functions.sum_7_i32(1, 2, 3, 4, 5, 6),
+      { code: 'ERR_INVALID_ARG_VALUE', message: /expected 7, got 6/ }
+    );
   } finally {
     lib.close();
   }
@@ -325,6 +328,79 @@ test('i64/u64 Number and BigInt boundaries', () => {
   }
 });
 
+test('SB wrapper accepts safe Number values for i64/u64', () => {
+  const { lib, functions } = ffi.dlopen(libraryPath, {
+    identity_i64_fallback: { return: 'i64', arguments: ['pointer', 'i64', 'function'] },
+    identity_u64_fallback: { return: 'u64', arguments: ['pointer', 'u64', 'function'] },
+  });
+
+  try {
+    // A function argument excludes Fast API; BigInt and null pointers use SB.
+    for (const value of [0, -0, 42, Number.MAX_SAFE_INTEGER, 0n, 42n]) {
+      assert.strictEqual(functions.identity_i64_fallback(0n, value, null), BigInt(value));
+      assert.strictEqual(functions.identity_u64_fallback(0n, value, null), BigInt(value));
+    }
+    for (const value of [-42, Number.MIN_SAFE_INTEGER, -(2n ** 63n), (2n ** 63n) - 1n]) {
+      assert.strictEqual(functions.identity_i64_fallback(0n, value, null), BigInt(value));
+    }
+    assert.strictEqual(functions.identity_u64_fallback(0n, (2n ** 64n) - 1n, null),
+                       (2n ** 64n) - 1n);
+
+    const signedError = { code: 'ERR_INVALID_ARG_VALUE' };
+    const unsignedError = { code: 'ERR_INVALID_ARG_VALUE' };
+    for (const value of [Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1,
+                         1.5, NaN, Infinity, -Infinity, '1', null, undefined, true, {}]) {
+      assert.throws(() => functions.identity_i64_fallback(0n, value, null), signedError);
+      assert.throws(() => functions.identity_u64_fallback(0n, value, null), unsignedError);
+    }
+    for (const value of [-(2n ** 63n) - 1n, 2n ** 63n]) {
+      assert.throws(() => functions.identity_i64_fallback(0n, value, null), signedError);
+    }
+    for (const value of [-1, -1n, 2n ** 64n]) {
+      assert.throws(() => functions.identity_u64_fallback(0n, value, null), unsignedError);
+    }
+  } finally {
+    lib.close();
+  }
+});
+
+test('generic conversion accepts safe Number values for i64/u64', () => {
+  const { lib, functions } = ffi.dlopen(libraryPath, {
+    identity_i64_fallback: { return: 'i64', arguments: ['pointer', 'i64', 'function'] },
+    identity_u64_fallback: { return: 'u64', arguments: ['pointer', 'u64', 'function'] },
+  });
+  const buffer = Buffer.alloc(1);
+
+  try {
+    // A Buffer pointer selects generic conversion before validating i64/u64.
+    for (const value of [0, -0, 42, Number.MAX_SAFE_INTEGER, 0n, 42n]) {
+      assert.strictEqual(functions.identity_i64_fallback(buffer, value, null), BigInt(value));
+      assert.strictEqual(functions.identity_u64_fallback(buffer, value, null), BigInt(value));
+    }
+    for (const value of [-42, Number.MIN_SAFE_INTEGER, -(2n ** 63n), (2n ** 63n) - 1n]) {
+      assert.strictEqual(functions.identity_i64_fallback(buffer, value, null), BigInt(value));
+    }
+    assert.strictEqual(functions.identity_u64_fallback(buffer, (2n ** 64n) - 1n, null),
+                       (2n ** 64n) - 1n);
+
+    const signedError = { code: 'ERR_INVALID_ARG_VALUE' };
+    const unsignedError = { code: 'ERR_INVALID_ARG_VALUE' };
+    for (const value of [Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1,
+                         1.5, NaN, Infinity, -Infinity, '1', null, undefined, true, {}]) {
+      assert.throws(() => functions.identity_i64_fallback(buffer, value, null), signedError);
+      assert.throws(() => functions.identity_u64_fallback(buffer, value, null), unsignedError);
+    }
+    for (const value of [-(2n ** 63n) - 1n, 2n ** 63n]) {
+      assert.throws(() => functions.identity_i64_fallback(buffer, value, null), signedError);
+    }
+    for (const value of [-1, -1n, 2n ** 64n]) {
+      assert.throws(() => functions.identity_u64_fallback(buffer, value, null), unsignedError);
+    }
+  } finally {
+    lib.close();
+  }
+});
+
 test('char type picks signed/unsigned range based on host ABI', () => {
   const { lib, functions } = ffi.dlopen(libraryPath, {
     char_is_signed: { return: 'i32', arguments: [] },
@@ -371,19 +447,13 @@ test('function wrappers expose only pointer metadata', () => {
   }
 });
 
-test('pointer fast-path range check respects platform pointer width', () => {
+test('pointer fast-path range check: [0, 2^64 - 1]', () => {
   const { lib, functions } = ffi.dlopen(libraryPath, {
     identity_pointer: { return: 'pointer', arguments: ['pointer'] },
   });
   try {
-    const maxPointer = process.arch === 'ia32' || process.arch === 'arm' ? (1n << 32n) - 1n : (1n << 64n) - 1n;
-
     assert.strictEqual(functions.identity_pointer(0n), 0n);
-    assert.strictEqual(functions.identity_pointer(maxPointer), maxPointer);
-
-    if (process.arch === 'ia32' || process.arch === 'arm') {
-      assert.throws(() => functions.identity_pointer(1n << 32n), /platform pointer range/);
-    }
+    assert.strictEqual(functions.identity_pointer((1n << 64n) - 1n), (1n << 64n) - 1n);
 
     const expect = { code: 'ERR_INVALID_ARG_VALUE' };
     assert.throws(() => functions.identity_pointer(-1n), expect);
@@ -393,7 +463,7 @@ test('pointer fast-path range check respects platform pointer width', () => {
   }
 });
 
-test("self-recursive reentrancy: a single function's ArrayBuffer survives a nested call", () => {
+test('self-recursive reentrancy: a single function\'s ArrayBuffer survives a nested call', () => {
   // Stricter invariant than the two-symbol case: `InvokeFunctionSB` must
   // copy args out of the ArrayBuffer to stack before `ffi_call` so a recursive
   // call can reuse the same buffer without clobbering the outer frame.
@@ -496,23 +566,39 @@ test('void-return wrapper at every specialized arity observes side effects', () 
     assert.strictEqual(functions.store_sum_5_i32(1, 2, 4, 8, 16), undefined);
     assert.strictEqual(functions.get_scratch(), 31);
 
-    assert.strictEqual(functions.store_sum_6_i32(1, 2, 4, 8, 16, 32), undefined);
+    assert.strictEqual(
+      functions.store_sum_6_i32(1, 2, 4, 8, 16, 32), undefined);
     assert.strictEqual(functions.get_scratch(), 63);
 
     // 7+ args takes the generic rest-params void branch rather than a
     // per-arity specialization.
-    assert.strictEqual(functions.store_sum_8_i32(1, 2, 4, 8, 16, 32, 64, 128), undefined);
+    assert.strictEqual(
+      functions.store_sum_8_i32(1, 2, 4, 8, 16, 32, 64, 128), undefined);
     assert.strictEqual(functions.get_scratch(), 255);
 
     // Validation still runs on every void-return branch, including the
     // rest-params fallback.
-    assert.throws(() => functions.store_i32(1.5), { code: 'ERR_INVALID_ARG_VALUE' });
-    assert.throws(() => functions.store_sum_2_i32(1.5, 2), { code: 'ERR_INVALID_ARG_VALUE' });
-    assert.throws(() => functions.store_sum_3_i32(1, 1.5, 3), { code: 'ERR_INVALID_ARG_VALUE' });
-    assert.throws(() => functions.store_sum_4_i32(1, 2, 1.5, 4), { code: 'ERR_INVALID_ARG_VALUE' });
-    assert.throws(() => functions.store_sum_5_i32(1, 2, 3, 1.5, 5), { code: 'ERR_INVALID_ARG_VALUE' });
-    assert.throws(() => functions.store_sum_6_i32(1, 2, 3, 4, 5), { code: 'ERR_INVALID_ARG_VALUE' });
-    assert.throws(() => functions.store_sum_8_i32(1, 2, 3, 4, 5, 6, 7, 1.5), { code: 'ERR_INVALID_ARG_VALUE' });
+    assert.throws(
+      () => functions.store_i32(1.5),
+      { code: 'ERR_INVALID_ARG_VALUE' });
+    assert.throws(
+      () => functions.store_sum_2_i32(1.5, 2),
+      { code: 'ERR_INVALID_ARG_VALUE' });
+    assert.throws(
+      () => functions.store_sum_3_i32(1, 1.5, 3),
+      { code: 'ERR_INVALID_ARG_VALUE' });
+    assert.throws(
+      () => functions.store_sum_4_i32(1, 2, 1.5, 4),
+      { code: 'ERR_INVALID_ARG_VALUE' });
+    assert.throws(
+      () => functions.store_sum_5_i32(1, 2, 3, 1.5, 5),
+      { code: 'ERR_INVALID_ARG_VALUE' });
+    assert.throws(
+      () => functions.store_sum_6_i32(1, 2, 3, 4, 5),
+      { code: 'ERR_INVALID_ARG_VALUE' });
+    assert.throws(
+      () => functions.store_sum_8_i32(1, 2, 3, 4, 5, 6, 7, 1.5),
+      { code: 'ERR_INVALID_ARG_VALUE' });
 
     // Wrong arity hits the `throwFFIArgCountError` branch inside each
     // specialization (1..6 and the 7+ rest-params fallback).
@@ -525,10 +611,12 @@ test('void-return wrapper at every specialized arity observes side effects', () 
       ['store_sum_6_i32', 6, [1, 2, 3, 4, 5]],
       ['store_sum_8_i32', 8, [1, 2, 3, 4, 5, 6, 7]],
     ]) {
-      assert.throws(() => functions[name](...badArgs), {
-        code: 'ERR_INVALID_ARG_VALUE',
-        message: new RegExp(`expected ${expected}, got ${badArgs.length}`),
-      });
+      assert.throws(
+        () => functions[name](...badArgs),
+        {
+          code: 'ERR_INVALID_ARG_VALUE',
+          message: new RegExp(`expected ${expected}, got ${badArgs.length}`),
+        });
     }
   } finally {
     lib.close();
@@ -563,10 +651,12 @@ test('value-return wrapper arity mismatch hits every specialized branch', () => 
       ['sum_five_i32', 5, [1, 2, 3, 4]],
       ['sum_6_i32', 6, [1, 2, 3, 4, 5]],
     ]) {
-      assert.throws(() => functions[name](...badArgs), {
-        code: 'ERR_INVALID_ARG_VALUE',
-        message: new RegExp(`expected ${expected}, got ${badArgs.length}`),
-      });
+      assert.throws(
+        () => functions[name](...badArgs),
+        {
+          code: 'ERR_INVALID_ARG_VALUE',
+          message: new RegExp(`expected ${expected}, got ${badArgs.length}`),
+        });
     }
 
     // Sanity-check that a correct call still returns a value at each
@@ -591,14 +681,18 @@ test('pointer-dispatch wrapper rejects wrong-arity calls', () => {
     identity_pointer: { return: 'pointer', arguments: ['pointer'] },
   });
   try {
-    assert.throws(() => functions.identity_pointer(), {
-      code: 'ERR_INVALID_ARG_VALUE',
-      message: /expected 1, got 0/,
-    });
-    assert.throws(() => functions.identity_pointer(0n, 0n), {
-      code: 'ERR_INVALID_ARG_VALUE',
-      message: /expected 1, got 2/,
-    });
+    assert.throws(
+      () => functions.identity_pointer(),
+      {
+        code: 'ERR_INVALID_ARG_VALUE',
+        message: /expected 1, got 0/,
+      });
+    assert.throws(
+      () => functions.identity_pointer(0n, 0n),
+      {
+        code: 'ERR_INVALID_ARG_VALUE',
+        message: /expected 1, got 2/,
+      });
   } finally {
     lib.close();
   }
@@ -644,7 +738,10 @@ test('arity-7+ branch still runs per-arg validation', () => {
     sum_7_i32: { return: 'i32', arguments: ['i32', 'i32', 'i32', 'i32', 'i32', 'i32', 'i32'] },
   });
   try {
-    assert.throws(() => functions.sum_7_i32(1, 2, 3, 1.5, 5, 6, 7), { code: 'ERR_INVALID_ARG_VALUE' });
+    assert.throws(
+      () => functions.sum_7_i32(1, 2, 3, 1.5, 5, 6, 7),
+      { code: 'ERR_INVALID_ARG_VALUE' }
+    );
   } finally {
     lib.close();
   }
@@ -702,13 +799,10 @@ test('lib.getFunctions() with no arguments wraps every cached function', () => {
     // has to be callable from the object returned by `getFunctions()`.
     assert.strictEqual(all.string_length('hello'), 5n);
 
-    assert.deepStrictEqual(Object.keys(all).sort(), [
-      'add_f64',
-      'add_i32',
-      'identity_pointer',
-      'mixed_operation',
-      'string_length',
-    ]);
+    assert.deepStrictEqual(
+      Object.keys(all).sort(),
+      ['add_f64', 'add_i32', 'identity_pointer',
+       'mixed_operation', 'string_length']);
 
     assert.throws(() => all.add_i32(1), { code: 'ERR_INVALID_ARG_VALUE' });
     assert.throws(() => all.add_i32(1.5, 0), { code: 'ERR_INVALID_ARG_VALUE' });
@@ -730,7 +824,10 @@ test('mixed pointer + numeric signature uses the pointer-dispatch wrapper', () =
   });
 
   try {
-    const cb = lib.registerCallback({ return: 'i32', arguments: ['i32'] }, (x) => x * 2);
+    const cb = lib.registerCallback(
+      { return: 'i32', arguments: ['i32'] },
+      (x) => x * 2
+    );
     try {
       assert.strictEqual(functions.call_int_callback(cb, 7), 14);
       // Negative i32 must land in the numeric writer (not the pointer writer,

@@ -14,6 +14,18 @@ export function nodeProcessAborted(status: any, signal: any) {
   return signal !== null || status !== 0;
 }
 
+export function mustNotCall() {
+  return () => {
+    throw new Error('mustNotCall');
+  };
+}
+
+export const hasV8Sandbox = false;
+
+export const isASan = false;
+
+export const isAIX = false;
+
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";

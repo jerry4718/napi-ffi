@@ -1,12 +1,9 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
+import assert from 'node:assert';
+import * as ffi from '@mmty/napi-ffi';
+import { fixtureSymbols, libraryPath } from '../common/index.ts';
+import { test } from '../common/test.ts';
 
-const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('../common');
-
-function optimize(fn: (value: unknown) => unknown, value: unknown) {
+function optimize(fn, value) {
   eval('%PrepareFunctionForOptimization(fn)');
   fn(value);
   fn(value);
@@ -17,21 +14,21 @@ function optimize(fn: (value: unknown) => unknown, value: unknown) {
 test('fast FFI validates integer argument ranges', () => {
   const { lib, functions } = ffi.dlopen(libraryPath, fixtureSymbols);
   try {
-    function callI8(value: unknown) { return functions.add_i8(value, 0); }
+    function callI8(value) { return functions.add_i8(value, 0); }
 
-    function callU8(value: unknown) { return functions.add_u8(value, 0); }
+    function callU8(value) { return functions.add_u8(value, 0); }
 
-    function callI16(value: unknown) { return functions.add_i16(value, 0); }
+    function callI16(value) { return functions.add_i16(value, 0); }
 
-    function callU16(value: unknown) { return functions.add_u16(value, 0); }
+    function callU16(value) { return functions.add_u16(value, 0); }
 
-    function callI32(value: unknown) { return functions.add_i32(value, 0); }
+    function callI32(value) { return functions.add_i32(value, 0); }
 
-    function callU32(value: unknown) { return functions.add_u32(value, 0); }
+    function callU32(value) { return functions.add_u32(value, 0); }
 
-    function callI64(value: unknown) { return functions.add_i64(value, 0); }
+    function callI64(value) { return functions.add_i64(value, 0); }
 
-    function callU64(value: unknown) { return functions.add_u64(value, 0); }
+    function callU64(value) { return functions.add_u64(value, 0); }
 
     for (const [fn, value] of [
       [callI8, 0],
@@ -42,7 +39,7 @@ test('fast FFI validates integer argument ranges', () => {
       [callU32, 0],
       [callI64, 0],
       [callU64, 0],
-    ] as const) {
+    ]) {
       optimize(fn, value);
     }
 
@@ -59,9 +56,12 @@ test('fast FFI validates integer argument ranges', () => {
     assert.throws(() => callU32(-1), expect);
     assert.throws(() => callU32(1.5), expect);
     assert.throws(() => callU32('1'), expect);
-    assert.strictEqual(callI64(Number.MAX_SAFE_INTEGER), BigInt(Number.MAX_SAFE_INTEGER));
-    assert.strictEqual(callI64(Number.MIN_SAFE_INTEGER), BigInt(Number.MIN_SAFE_INTEGER));
-    assert.strictEqual(callU64(Number.MAX_SAFE_INTEGER), BigInt(Number.MAX_SAFE_INTEGER));
+    assert.strictEqual(callI64(Number.MAX_SAFE_INTEGER),
+                       BigInt(Number.MAX_SAFE_INTEGER));
+    assert.strictEqual(callI64(Number.MIN_SAFE_INTEGER),
+                       BigInt(Number.MIN_SAFE_INTEGER));
+    assert.strictEqual(callU64(Number.MAX_SAFE_INTEGER),
+                       BigInt(Number.MAX_SAFE_INTEGER));
     assert.strictEqual(callI64((2n ** 63n) - 1n), (2n ** 63n) - 1n);
     assert.strictEqual(callU64((2n ** 64n) - 1n), (2n ** 64n) - 1n);
     assert.throws(() => callI64(Number.MAX_SAFE_INTEGER + 1), expect);
@@ -90,9 +90,9 @@ test('fast FFI converts single i64/u64 Number arguments before and after optimiz
 
   try {
     // The native signature must have one argument to exercise the single-argument wrapper.
-    function callI64(value: unknown) { return functions.identity_i64(value); }
+    function callI64(value) { return functions.identity_i64(value); }
 
-    function callU64(value: unknown) { return functions.identity_u64(value); }
+    function callU64(value) { return functions.identity_u64(value); }
 
     for (const optimized of [false, true]) {
       if (optimized) {
@@ -104,7 +104,8 @@ test('fast FFI converts single i64/u64 Number arguments before and after optimiz
         assert.strictEqual(callI64(value), BigInt(value));
         assert.strictEqual(callU64(value), BigInt(value));
       }
-      for (const value of [-42, Number.MIN_SAFE_INTEGER, -(2n ** 63n), (2n ** 63n) - 1n]) {
+      for (const value of [-42, Number.MIN_SAFE_INTEGER,
+                           -(2n ** 63n), (2n ** 63n) - 1n]) {
         assert.strictEqual(callI64(value), BigInt(value));
       }
       assert.strictEqual(callU64((2n ** 64n) - 1n), (2n ** 64n) - 1n);
@@ -118,7 +119,7 @@ test('fast FFI converts single i64/u64 Number arguments before and after optimiz
         message: 'Argument 0 must be a uint64',
       };
       for (const value of [Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1,
-        1.5, Number.NaN, Number.POSITIVE_INFINITY, -Number.POSITIVE_INFINITY, '1', null, undefined, true, {}]) {
+                           1.5, NaN, Infinity, -Infinity, '1', null, undefined, true, {}]) {
         assert.throws(() => callI64(value), signedError);
         assert.throws(() => callU64(value), unsignedError);
       }
@@ -138,7 +139,8 @@ test('fast FFI converts single i64/u64 Number arguments before and after optimiz
 test('fast FFI validates pointer BigInt ranges', () => {
   const lib = new ffi.DynamicLibrary(libraryPath);
   try {
-    for (const type of ['pointer', 'ptr', 'string', 'str', 'buffer', 'arraybuffer'] as const) {
+    for (const type of ['pointer', 'ptr', 'string', 'str',
+                        'buffer', 'arraybuffer']) {
       const identityPointer = lib.getFunction('identity_pointer', {
         arguments: [type],
         return: 'pointer',
@@ -152,11 +154,11 @@ test('fast FFI validates pointer BigInt ranges', () => {
         arguments: [type, type],
         return: 'pointer',
       });
-      function callSingle(value: unknown) { return identityPointer(value); }
+      function callSingle(value) { return identityPointer(value); }
 
-      function callMultiple(value: unknown) { return sumBuffer(value, 0n); }
+      function callMultiple(value) { return sumBuffer(value, 0n); }
 
-      function callPointers(value: unknown) { return stringConcat(value, 0n); }
+      function callPointers(value) { return stringConcat(value, 0n); }
 
       optimize(callSingle, 0n);
       optimize(callMultiple, 0n);

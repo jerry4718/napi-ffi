@@ -1,15 +1,15 @@
-import test from 'ava';
+import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
-const { spawnSync } = require('node:child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+import os from 'node:os';
+import path from 'node:path';
+import * as ffi from '@mmty/napi-ffi';
+import * as common from '../common/index.ts';
+import { test } from '../common/test.ts';
 
-const common = require('../common');
-const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('../common');
+const { fixtureSymbols, libraryPath } = common;
+const require = createRequire(import.meta.url);
 
 // The original test runs against the node:vfs module of the reference Node
 // build. On a plain Node.js without it, the whole file is skipped.
@@ -170,7 +170,7 @@ run('a library loaded from a VFS outlives the mount', () => {
   }
 });
 
-const addonPath = (name: string) => path.join(
+const addonPath = (name) => path.join(
   require.resolve('@mmty/napi-ffi'), '..', '..', name, 'build', common.buildType, 'binding.node');
 
 run('an addon loaded after a VFS library is its own module', (t) => {

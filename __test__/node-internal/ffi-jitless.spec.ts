@@ -1,10 +1,7 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
-
-const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('../common');
+import assert from 'node:assert';
+import * as ffi from '@mmty/napi-ffi';
+import { fixtureSymbols, libraryPath } from '../common/index.ts';
+import { test } from '../common/test.ts';
 
 test('FFI calls work without relying on optimized entry points', () => {
   const lib = new ffi.DynamicLibrary(libraryPath);
@@ -21,7 +18,7 @@ test('FFI calls work without relying on optimized entry points', () => {
     try {
       add = lib.getFunction('add_i32', fixtureSymbols.add_i32);
     } catch (err) {
-      assert.strictEqual((err as NodeJS.ErrnoException).code, 'ERR_RX_MEMORY_NOT_SUPPORTED');
+      assert.strictEqual(err.code, 'ERR_RX_MEMORY_NOT_SUPPORTED');
     }
     if (add !== undefined) {
       // SAFETY: The fixture signature matches two int32 arguments and its result.
@@ -32,7 +29,7 @@ test('FFI calls work without relying on optimized entry points', () => {
     try {
       callback = lib.registerCallback({ arguments: ['i32'], return: 'i32' }, (value) => value * 2);
     } catch (err) {
-      assert.strictEqual((err as NodeJS.ErrnoException).code, 'ERR_RX_MEMORY_NOT_SUPPORTED');
+      assert.strictEqual(err.code, 'ERR_RX_MEMORY_NOT_SUPPORTED');
     }
     if (callback !== undefined) {
       try {

@@ -1,12 +1,10 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
-const { endianness } = require('node:os');
+import assert from 'node:assert';
+import { endianness } from 'node:os';
+import * as ffi from '@mmty/napi-ffi';
+import * as common from '../common/index.ts';
+import { test } from '../common/test.ts';
 
-const common = require('../common');
-const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('../common');
+const { fixtureSymbols, libraryPath } = common;
 
 // This test requires Linux seccomp, a little-endian host, and an
 // architecture with a Fast API stub emitter.
@@ -62,9 +60,9 @@ run('FFI reports missing executable memory support instead of opaque errors', (t
     try {
       callback = lib.registerCallback(() => {});
     } catch (err) {
-      assert.strictEqual((err as NodeJS.ErrnoException).code, 'ERR_RX_MEMORY_NOT_SUPPORTED');
+      assert.strictEqual(err.code, 'ERR_RX_MEMORY_NOT_SUPPORTED');
       assert.strictEqual(
-        (err as Error).message,
+        err.message,
         'Executable memory is not supported in this environment, but is required for FFI callbacks',
       );
     }

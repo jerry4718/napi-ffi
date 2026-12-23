@@ -1,10 +1,7 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
-
-const ffi = require('@mmty/napi-ffi');
-const { cString, libraryPath } = require('../common');
+import assert from 'node:assert';
+import * as ffi from '@mmty/napi-ffi';
+import { cString, libraryPath } from '../common/index.ts';
+import { test } from '../common/test.ts';
 
 const lib = new ffi.DynamicLibrary(libraryPath);
 const concat = lib.getFunction('string_concat', {

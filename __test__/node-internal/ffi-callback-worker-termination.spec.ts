@@ -1,15 +1,17 @@
-import test from 'ava';
+import assert from 'node:assert';
 import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
+import { libraryPath } from '../common/index.ts';
+import { test } from '../common/test.ts';
+import { spawnAbortingChild } from '../common/callback.ts';
 
-const { spawnAbortingChild } = require('../common/callback');
-const { libraryPath } = require('../common');
+const require = createRequire(import.meta.url);
 
 // Stopping a Worker while it is inside an FFI callback terminates execution.
 // That must stop only the Worker instead of aborting the process.
+// The Worker must not load test/common: its 'exit' handler would throw from
+// inside the callback on process.exit() which is a real exception.
 
-function runWorker(mode: string) {
+function runWorker(mode) {
   const ffiPath = JSON.stringify(require.resolve('@mmty/napi-ffi'));
   const workerSource = `
 const { parentPort, workerData } = require('node:worker_threads');
@@ -44,7 +46,7 @@ for (const [mode, stdout] of [
   ['shutdown', ''],
   ['terminate', 'worker exited with code 1\n'],
   ['exit', 'worker exited with code 0\n'],
-] as const) {
+]) {
   test(`stopping a Worker inside a callback (${mode}) does not abort`, () => {
     const { status, signal, stdout: actual, stderr } = runWorker(mode);
     assert.strictEqual(status, 0, `signal: ${signal}\nstderr: ${stderr}`);
