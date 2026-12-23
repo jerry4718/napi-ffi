@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 const assert = require('node:assert');
 
 const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('./common');
+const { fixtureSymbols, libraryPath } = require('../common');
 
 function optimize(fn: (value: unknown) => unknown, value: unknown) {
   eval('%PrepareFunctionForOptimization(fn)');

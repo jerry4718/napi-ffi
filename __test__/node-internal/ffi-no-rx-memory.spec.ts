@@ -4,9 +4,9 @@ const require = createRequire(import.meta.url);
 const assert = require('node:assert');
 const { endianness } = require('node:os');
 
-const common = require('./common');
+const common = require('../common');
 const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('./common');
+const { fixtureSymbols, libraryPath } = require('../common');
 
 // This test requires Linux seccomp, a little-endian host, and an
 // architecture with a Fast API stub emitter.

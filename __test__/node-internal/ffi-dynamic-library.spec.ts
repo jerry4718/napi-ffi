@@ -2,13 +2,13 @@ import test from 'ava';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 // Flags:  --expose-gc
-const common = require('./common');
-const { gcUntil } = require('./common/gc');
+const common = require('../common');
+const { gcUntil } = require('../common/gc');
 const assert = require('node:assert');
 const { endianness } = require('node:os');
 
 const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('./common');
+const { fixtureSymbols, libraryPath } = require('../common');
 
 test('dlopen without definitions returns empty function map', () => {
   const { lib, functions } = ffi.dlopen(libraryPath);

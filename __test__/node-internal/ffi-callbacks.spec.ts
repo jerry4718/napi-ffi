@@ -3,9 +3,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const assert = require('node:assert');
 
-const common = require('./common');
+const common = require('../common');
 const ffi = require('@mmty/napi-ffi');
-const { cString, fixtureSymbols, libraryPath } = require('./common');
+const { cString, fixtureSymbols, libraryPath } = require('../common');
 
 function getLibrary() {
   return ffi.dlopen(libraryPath, fixtureSymbols);

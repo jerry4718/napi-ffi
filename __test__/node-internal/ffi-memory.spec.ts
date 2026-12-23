@@ -3,11 +3,11 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 // Flags:
 
-const common = require('./common');
+const common = require('../common');
 const { constants: bufferConstants } = require('node:buffer');
 const assert = require('node:assert');
 const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath, nativeSize } = require('./common');
+const { fixtureSymbols, libraryPath, nativeSize } = require('../common');
 
 const { lib, functions: symbols } = ffi.dlopen(libraryPath, {
   allocate_memory: fixtureSymbols.allocate_memory,

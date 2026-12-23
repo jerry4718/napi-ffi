@@ -3,8 +3,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const assert = require('node:assert');
 
-const { spawnAbortingChild } = require('./common/callback');
-const { libraryPath } = require('./common');
+const { spawnAbortingChild } = require('../common/callback');
+const { libraryPath } = require('../common');
 
 // Stopping a Worker while it is inside an FFI callback terminates execution.
 // That must stop only the Worker instead of aborting the process.

@@ -2,13 +2,13 @@ import test from 'ava';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 // Flags:  --expose-gc
-const common = require('./common');
-const { gcUntil } = require('./common/gc');
+const common = require('../common');
+const { gcUntil } = require('../common/gc');
 const assert = require('node:assert');
 const { spawnSync } = require('node:child_process');
 
 const ffi = require('@mmty/napi-ffi');
-const { cString, fixtureSymbols, libraryPath, nativeSize } = require('./common');
+const { cString, fixtureSymbols, libraryPath, nativeSize } = require('../common');
 
 function getLibrary() {
   return ffi.dlopen(libraryPath, fixtureSymbols);
@@ -263,7 +263,7 @@ function assertInvalidCallbackReturnAborts(returnExpression) {
     [
       '-e',
       `const ffi = require(${JSON.stringify(require.resolve('@mmty/napi-ffi'))});
-const { fixtureSymbols, libraryPath } = require(${JSON.stringify(require.resolve('./common'))});
+const { fixtureSymbols, libraryPath } = require(${JSON.stringify(require.resolve('../common'))});
 const { lib, functions } = ffi.dlopen(libraryPath, fixtureSymbols);
 const callback = lib.registerCallback(
   { arguments: ['i32'], return: 'i32' },
@@ -290,7 +290,7 @@ function assertInvalidCallbackBehaviorAborts(callbackBody, message) {
     [
       '-e',
       `const ffi = require(${JSON.stringify(require.resolve('@mmty/napi-ffi'))});
-const { fixtureSymbols, libraryPath } = require(${JSON.stringify(require.resolve('./common'))});
+const { fixtureSymbols, libraryPath } = require(${JSON.stringify(require.resolve('../common'))});
 const { lib, functions } = ffi.dlopen(libraryPath, fixtureSymbols);
 const callback = lib.registerCallback(
   { arguments: ['i32'], return: 'i32' },
@@ -315,7 +315,7 @@ function assertCrossThreadCallbackAbort() {
   const workerSource = `
 const { workerData } = require('node:worker_threads');
 const ffi = require(${JSON.stringify(require.resolve('@mmty/napi-ffi'))});
-const { fixtureSymbols, libraryPath } = require(${JSON.stringify(require.resolve('./common'))});
+const { fixtureSymbols, libraryPath } = require(${JSON.stringify(require.resolve('../common'))});
 const { functions } = ffi.dlopen(libraryPath, fixtureSymbols);
 functions.call_int_callback(workerData, 21);
 `;
@@ -325,7 +325,7 @@ functions.call_int_callback(workerData, 21);
       '-e',
       `const { Worker } = require('node:worker_threads');
 const ffi = require(${JSON.stringify(require.resolve('@mmty/napi-ffi'))});
-const { fixtureSymbols, libraryPath } = require(${JSON.stringify(require.resolve('./common'))});
+const { fixtureSymbols, libraryPath } = require(${JSON.stringify(require.resolve('../common'))});
 const { lib } = ffi.dlopen(libraryPath, fixtureSymbols);
 const callback = lib.registerCallback(
   { arguments: ['i32'], return: 'i32' },

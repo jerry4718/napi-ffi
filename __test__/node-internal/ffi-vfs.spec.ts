@@ -7,9 +7,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const common = require('./common');
+const common = require('../common');
 const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('./common');
+const { fixtureSymbols, libraryPath } = require('../common');
 
 // The original test runs against the node:vfs module of the reference Node
 // build. On a plain Node.js without it, the whole file is skipped.

@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 const assert = require('node:assert');
 
 const ffi = require('@mmty/napi-ffi');
-const { cString, libraryPath } = require('./common');
+const { cString, libraryPath } = require('../common');
 
 const lib = new ffi.DynamicLibrary(libraryPath);
 const concat = lib.getFunction('string_concat', {

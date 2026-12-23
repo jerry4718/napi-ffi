@@ -3,9 +3,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const assert = require('node:assert');
 
-const { gcUntil } = require('./common/gc');
+const { gcUntil } = require('../common/gc');
 const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('./common');
+const { fixtureSymbols, libraryPath } = require('../common');
 
 test('ffi unrefCallback releases callback function', async (t) => {
   const { lib, functions: symbols } = ffi.dlopen(libraryPath, fixtureSymbols);

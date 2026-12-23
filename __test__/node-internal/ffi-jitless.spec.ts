@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 const assert = require('node:assert');
 
 const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('./common');
+const { fixtureSymbols, libraryPath } = require('../common');
 
 test('FFI calls work without relying on optimized entry points', () => {
   const lib = new ffi.DynamicLibrary(libraryPath);

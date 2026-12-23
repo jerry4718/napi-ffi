@@ -2,11 +2,11 @@ import test from 'ava';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
-const { assertAborts } = require('./common/callback');
+const { assertAborts } = require('../common/callback');
 
 test('ffi aborts on cross-thread callback invocation', () => {
   const ffiPath = JSON.stringify(require.resolve('@mmty/napi-ffi'));
-  const commonPath = JSON.stringify(require.resolve('./common'));
+  const commonPath = JSON.stringify(require.resolve('../common'));
   const workerSource = `
 const { workerData } = require('node:worker_threads');
 const ffi = require(${ffiPath});

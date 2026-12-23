@@ -4,9 +4,9 @@ const require = createRequire(import.meta.url);
 const assert = require('node:assert');
 const { queryObjects } = require('node:v8');
 
-const common = require('./common');
+const common = require('../common');
 const ffi = require('@mmty/napi-ffi');
-const { libraryPath } = require('./common');
+const { libraryPath } = require('../common');
 
 const stringSurvivesTest = common.isSunOS ? test.skip : test;
 

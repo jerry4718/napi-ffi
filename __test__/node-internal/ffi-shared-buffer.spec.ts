@@ -2,7 +2,7 @@ import test from 'ava';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 // Flags:  --expose-internals
-const common = require('./common');
+const common = require('../common');
 
 const assert = require('node:assert');
 const { endianness } = require('node:os');
@@ -13,7 +13,7 @@ if (endianness() === 'BE') {
 
 const ffi = require('@mmty/napi-ffi');
 
-const { libraryPath } = require('./common');
+const { libraryPath } = require('../common');
 
 test('numeric-only i32 function uses SB path', () => {
   const { lib, functions } = ffi.dlopen(libraryPath, {
