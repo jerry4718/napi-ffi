@@ -5,6 +5,7 @@ export default defineConfig({
   format: ["esm", "cjs"],
   outDir: "dist",
   platform: "node",
+  target: "node10.4",
   tsconfig: "tsconfig.json",
   clean: true,
   sourcemap: false,

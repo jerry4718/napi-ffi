@@ -26,7 +26,7 @@ concurrency:
 jobs:
   lint:
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
       - name: setup pnpm
@@ -53,45 +53,45 @@ jobs:
       fail-fast: false
       matrix:
         settings:
-          - host: macos-latest
+          - host: macos-15
             target: x86_64-apple-darwin
-            build: pnpm run build:native --target x86_64-apple-darwin && pnpm run build:ts
-          - host: windows-latest
-            build: pnpm run build:native --target x86_64-pc-windows-msvc && pnpm run build:ts
+            build: pnpm run build:native --target x86_64-apple-darwin
+          - host: windows-2022
+            build: pnpm run build:native --target x86_64-pc-windows-msvc
             target: x86_64-pc-windows-msvc
-          - host: windows-latest
-            build: pnpm run build:native --target i686-pc-windows-msvc && pnpm run build:ts
+          - host: windows-2022
+            build: pnpm run build:native --target i686-pc-windows-msvc
             target: i686-pc-windows-msvc
-          - host: ubuntu-latest
+          - host: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            build: pnpm run build:native --target x86_64-unknown-linux-gnu --use-napi-cross && pnpm run build:ts
-          - host: ubuntu-latest
+            build: pnpm run build:native --target x86_64-unknown-linux-gnu --use-napi-cross
+          - host: ubuntu-22.04
             target: x86_64-unknown-linux-musl
-            build: pnpm run build:native --target x86_64-unknown-linux-musl -x && pnpm run build:ts
-          - host: macos-latest
+            build: pnpm run build:native --target x86_64-unknown-linux-musl -x
+          - host: macos-15
             target: aarch64-apple-darwin
-            build: pnpm run build:native --target aarch64-apple-darwin && pnpm run build:ts
-          - host: ubuntu-latest
+            build: pnpm run build:native --target aarch64-apple-darwin
+          - host: ubuntu-22.04
             target: aarch64-unknown-linux-gnu
-            build: pnpm run build:native --target aarch64-unknown-linux-gnu --use-napi-cross && pnpm run build:ts
-          - host: ubuntu-latest
+            build: pnpm run build:native --target aarch64-unknown-linux-gnu --use-napi-cross
+          - host: ubuntu-22.04
             target: armv7-unknown-linux-gnueabihf
-            build: pnpm run build:native --target armv7-unknown-linux-gnueabihf --use-napi-cross && pnpm run build:ts
-          - host: ubuntu-latest
+            build: pnpm run build:native --target armv7-unknown-linux-gnueabihf --use-napi-cross
+          - host: ubuntu-22.04
             target: aarch64-linux-android
-            build: pnpm run build:native --target aarch64-linux-android && pnpm run build:ts
-          - host: ubuntu-latest
+            build: pnpm run build:native --target aarch64-linux-android
+          - host: ubuntu-22.04
             target: armv7-linux-androideabi
-            build: pnpm run build:native --target armv7-linux-androideabi && pnpm run build:ts
-          - host: ubuntu-latest
+            build: pnpm run build:native --target armv7-linux-androideabi
+          - host: ubuntu-22.04
             target: aarch64-unknown-linux-musl
-            build: pnpm run build:native --target aarch64-unknown-linux-musl -x && pnpm run build:ts
-          - host: windows-latest
+            build: pnpm run build:native --target aarch64-unknown-linux-musl -x
+          - host: windows-2022
             target: aarch64-pc-windows-msvc
-            build: pnpm run build:native --target aarch64-pc-windows-msvc && pnpm run build:ts
-          - host: ubuntu-latest
+            build: pnpm run build:native --target aarch64-pc-windows-msvc
+          - host: ubuntu-22.04
             target: x86_64-unknown-freebsd
-            build: pnpm run build:native --target x86_64-unknown-freebsd -x && pnpm run build:ts
+            build: pnpm run build:native --target x86_64-unknown-freebsd -x
     name: stable - ${{ matrix.settings.target }} - node@22
     runs-on: ${{ matrix.settings.host }}
     steps:
@@ -146,14 +146,24 @@ jobs:
       - name: Build
         run: ${{ matrix.settings.build }}
         shell: bash
-      - name: Upload artifact
+      - name: Build TypeScript output
+        if: matrix.settings.target == 'x86_64-unknown-linux-gnu'
+        run: pnpm run build:ts
+      - name: Upload native artifact
         uses: actions/upload-artifact@v7
         with:
           name: bindings-${{ matrix.settings.target }}
           path: 'native/*.node'
           if-no-files-found: error
+      - name: Upload dist artifact
+        if: matrix.settings.target == 'x86_64-unknown-linux-gnu'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: 'dist/*'
+          if-no-files-found: error
   test-freebsd:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     name: Test FreeBSD binding
     needs:
       - build
@@ -198,13 +208,13 @@ jobs:
       fail-fast: false
       matrix:
         settings:
-          - host: windows-latest
+          - host: windows-2022
             target: x86_64-pc-windows-msvc
             architecture: x64
-          - host: macos-latest
+          - host: macos-15
             target: x86_64-apple-darwin
             architecture: x64
-          - host: macos-latest
+          - host: macos-15
             target: aarch64-apple-darwin
             architecture: arm64
         node:
@@ -231,8 +241,14 @@ jobs:
       - name: Normalize native artifact path
         run: find native -mindepth 2 -type f -name '*.node' -exec mv {} native/ \;
         shell: bash
-      - name: Build TypeScript output
-        run: pnpm run build:ts
+      - name: Download TypeScript output
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Normalize TypeScript output path
+        run: find dist -mindepth 2 -type f -exec mv {} dist/ \;
+        shell: bash
       - name: List packages
         run: ls -R .
         shell: bash
@@ -253,7 +269,7 @@ jobs:
           - armv7-unknown-linux-gnueabihf
         node:
           - '22'
-    runs-on: ${{ contains(matrix.target, 'aarch64') && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ contains(matrix.target, 'aarch64') && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     steps:
       - uses: actions/checkout@v7
       - name: setup pnpm
@@ -294,8 +310,14 @@ jobs:
       - name: Normalize native artifact path
         run: find native -mindepth 2 -type f -name '*.node' -exec mv {} native/ \;
         shell: bash
-      - name: Build TypeScript output
-        run: pnpm run build:ts
+      - name: Download TypeScript output
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Normalize TypeScript output path
+        run: find dist -mindepth 2 -type f -exec mv {} dist/ \;
+        shell: bash
       - name: List packages
         run: ls -R .
         shell: bash
@@ -315,7 +337,7 @@ jobs:
           args: npm run test
   publish:
     name: Publish
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     needs:
       - lint
       - test-freebsd
@@ -332,11 +354,18 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install
-      - name: Build TypeScript output
-        run: pnpm run build:ts
+      - name: Download TypeScript output
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Normalize TypeScript output path
+        run: find dist -mindepth 2 -type f -exec mv {} dist/ \;
+        shell: bash
       - name: Download all artifacts
         uses: actions/download-artifact@v8
         with:
+          pattern: bindings-*
           path: artifacts
       - name: create npm dirs
         run: pnpm napi create-npm-dirs
