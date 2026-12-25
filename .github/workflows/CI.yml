@@ -267,6 +267,10 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
           architecture: ${{ matrix.settings.architecture }}
+      - name: setup zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
       # use --force to download the all platform/arch dependencies
       - name: Install dependencies
         run: pnpm install --force
@@ -289,8 +293,12 @@ jobs:
       - name: List packages
         run: ls -R .
         shell: bash
+      - name: Build FFI test fixture
+        run: pnpm run build:ffi-fixture
+        env:
+          FFI_FIXTURE_TARGET: ${{ matrix.settings.target }}
       - name: Test bindings
-        run: pnpm test
+        run: pnpm run test:ci
   test-macos:
     name: Test bindings on ${{ matrix.settings.target }} - node@${{ matrix.node }}
     needs:
@@ -319,6 +327,10 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
           architecture: ${{ matrix.settings.architecture }}
+      - name: setup zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
       # use --force to download the all platform/arch dependencies
       - name: Install dependencies
         run: pnpm install --force
@@ -341,8 +353,12 @@ jobs:
       - name: List packages
         run: ls -R .
         shell: bash
+      - name: Build FFI test fixture
+        run: pnpm run build:ffi-fixture
+        env:
+          FFI_FIXTURE_TARGET: ${{ matrix.settings.target }}
       - name: Test bindings
-        run: pnpm test
+        run: pnpm run test:ci
   test-linux-binding:
     name: Test ${{ matrix.target }} - node@${{ matrix.node }}
     needs:
@@ -368,6 +384,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
+      - name: setup zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
       - name: Output docker params
         id: docker
         run: |
@@ -410,6 +430,10 @@ jobs:
       - name: List packages
         run: ls -R .
         shell: bash
+      - name: Build FFI test fixture
+        run: pnpm run build:ffi-fixture
+        env:
+          FFI_FIXTURE_TARGET: ${{ matrix.target }}
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
         if: ${{ contains(matrix.target, 'armv7') }}
@@ -423,7 +447,7 @@ jobs:
           image: ${{ steps.docker.outputs.IMAGE }}
           name: test-binding
           options: -v ${{ steps.docker.outputs.PNPM_STORE_PATH }}:${{ steps.docker.outputs.PNPM_STORE_PATH }} -v ${{ github.workspace }}:${{ github.workspace }} -w ${{ github.workspace }} --platform ${{ steps.docker.outputs.PLATFORM }}
-          args: npm run test
+          args: npm run test:ci
   publish:
     name: Publish
     runs-on: ubuntu-22.04
