@@ -165,7 +165,8 @@ jobs:
         if: ${{ matrix.settings.target == 'x86_64-pc-windows-msvc' }}
         run: pnpm run build:ffi-fixture
         env:
-          FFI_FIXTURE_TARGET: aarch64-pc-windows-msvc
+          # Zig 0.16 fails building its ARM64 MSVC compiler-rt; plain C exports are ABI-compatible with GNU.
+          FFI_FIXTURE_TARGET: aarch64-pc-windows-gnu
       - name: Upload native artifact
         uses: actions/upload-artifact@v7
         with:
