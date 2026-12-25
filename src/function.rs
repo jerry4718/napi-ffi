@@ -7,7 +7,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
 use crate::types::{
-  failure, to_u64, ArgumentLayout, ConversionError, ConvertContext, FfiKind, TypedSignature,
+  ArgumentLayout, ConversionError, ConvertContext, FfiKind, TypedSignature, failure, to_u64,
 };
 
 struct AlignedStorage {

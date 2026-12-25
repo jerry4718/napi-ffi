@@ -17,9 +17,15 @@ export function buildCargoFixture(packageName, targetName, outputDirectory, opti
   }
 
   const cargo = process.env.CARGO || 'cargo'
+  const env = { ...process.env }
+  if (options.target?.includes('-musl')) {
+    const flags = '-C target-feature=-crt-static'
+    env.RUSTFLAGS = process.env.RUSTFLAGS ? `${process.env.RUSTFLAGS} ${flags}` : flags
+  }
   const result = spawnSync(cargo, args, {
     cwd: repoRoot,
     encoding: 'utf8',
+    env,
     stdio: ['inherit', 'pipe', 'inherit'],
   })
   if (result.error) {

@@ -9,7 +9,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
 use crate::low::{self, ClosureUserdata};
-use crate::types::{failure, lock, to_u64, ConvertContext, FfiKind, TypedSignature};
+use crate::types::{ConvertContext, FfiKind, TypedSignature, failure, lock, to_u64};
 
 type CallbackFunction = FunctionRef<FnArgs<(Vec<Unknown<'static>>,)>, Vec<Unknown<'static>>>;
 

@@ -4,10 +4,10 @@ use std::os::raw::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-#[cfg(unix)]
-use libloading::os::unix::Library as UnixLibrary;
 use libloading::Error as LoadError;
 use libloading::Library;
+#[cfg(unix)]
+use libloading::os::unix::Library as UnixLibrary;
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 

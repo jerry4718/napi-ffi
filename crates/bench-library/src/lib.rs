@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::ffi::{c_char, CStr};
+use std::ffi::{CStr, c_char};
 
 thread_local! {
   static CONCATENATED: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };

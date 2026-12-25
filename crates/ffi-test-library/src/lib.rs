@@ -1,4 +1,4 @@
-use std::ffi::{c_char, c_void, CStr};
+use std::ffi::{CStr, c_char, c_void};
 use std::mem::size_of;
 use std::ptr;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -432,16 +432,7 @@ pub extern "C" fn store_sum_6_i32(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn store_sum_8_i32(
-  a: i32,
-  b: i32,
-  c: i32,
-  d: i32,
-  e: i32,
-  f: i32,
-  g: i32,
-  h: i32,
-) {
+pub extern "C" fn store_sum_8_i32(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32, h: i32) {
   store_scratch(
     a.wrapping_add(b)
       .wrapping_add(c)
@@ -542,11 +533,7 @@ pub extern "C" fn call_callback_multiple_times(callback: Option<IntCallback>, ti
 
 #[unsafe(no_mangle)]
 pub extern "C" fn divide_i32(a: i32, b: i32) -> i32 {
-  if b == 0 {
-    0
-  } else {
-    a.wrapping_div(b)
-  }
+  if b == 0 { 0 } else { a.wrapping_div(b) }
 }
 
 #[unsafe(no_mangle)]
@@ -608,16 +595,7 @@ pub extern "C" fn sum_6_i32(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32) -> i
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn sum_8_i32(
-  a: i32,
-  b: i32,
-  c: i32,
-  d: i32,
-  e: i32,
-  f: i32,
-  g: i32,
-  h: i32,
-) -> i32 {
+pub extern "C" fn sum_8_i32(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32, h: i32) -> i32 {
   a.wrapping_add(b)
     .wrapping_add(c)
     .wrapping_add(d)
@@ -628,15 +606,7 @@ pub extern "C" fn sum_8_i32(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn sum_7_i32(
-  a: i32,
-  b: i32,
-  c: i32,
-  d: i32,
-  e: i32,
-  f: i32,
-  g: i32,
-) -> i32 {
+pub extern "C" fn sum_7_i32(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32) -> i32 {
   a.wrapping_add(b)
     .wrapping_add(c)
     .wrapping_add(d)
