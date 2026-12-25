@@ -53,9 +53,6 @@ jobs:
       fail-fast: false
       matrix:
         settings:
-          - host: macos-15
-            target: x86_64-apple-darwin
-            build: pnpm run build:native --target x86_64-apple-darwin
           - host: windows-2022
             build: pnpm run build:native --target x86_64-pc-windows-msvc
             target: x86_64-pc-windows-msvc
@@ -68,9 +65,6 @@ jobs:
           - host: ubuntu-22.04
             target: x86_64-unknown-linux-musl
             build: pnpm run build:native --target x86_64-unknown-linux-musl -x
-          - host: macos-15
-            target: aarch64-apple-darwin
-            build: pnpm run build:native --target aarch64-apple-darwin
           - host: ubuntu-22.04
             target: aarch64-unknown-linux-gnu
             build: pnpm run build:native --target aarch64-unknown-linux-gnu --use-napi-cross
@@ -162,6 +156,55 @@ jobs:
           name: dist
           path: 'dist/*'
           if-no-files-found: error
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - host: macos-15
+            target: x86_64-apple-darwin
+            build: pnpm run build:native --target x86_64-apple-darwin
+          - host: macos-15
+            target: aarch64-apple-darwin
+            build: pnpm run build:native --target aarch64-apple-darwin
+    name: stable - ${{ matrix.settings.target }} - node@22
+    runs-on: ${{ matrix.settings.host }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Install
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.settings.target }}
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.napi-rs
+            .cargo-cache
+            target/
+          key: ${{ matrix.settings.target }}-cargo-${{ matrix.settings.host }}
+      - name: Install dependencies
+        run: pnpm install
+      - name: Build
+        run: ${{ matrix.settings.build }}
+        shell: bash
+      - name: Upload native artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: bindings-${{ matrix.settings.target }}
+          path: 'native/*.node'
+          if-no-files-found: error
   test-freebsd:
     runs-on: ubuntu-22.04
     name: Test FreeBSD binding
@@ -200,7 +243,7 @@ jobs:
           if (typeof ffi.pointerMax() !== 'bigint') throw new Error('unexpected pointer max');
           console.log('FreeBSD binding OK');
           JS
-  test-macOS-windows-binding:
+  test-windows-binding:
     name: Test bindings on ${{ matrix.settings.target }} - node@${{ matrix.node }}
     needs:
       - build
@@ -211,6 +254,52 @@ jobs:
           - host: windows-2022
             target: x86_64-pc-windows-msvc
             architecture: x64
+        node:
+          - '22'
+    runs-on: ${{ matrix.settings.host }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+          architecture: ${{ matrix.settings.architecture }}
+      # use --force to download the all platform/arch dependencies
+      - name: Install dependencies
+        run: pnpm install --force
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: bindings-${{ matrix.settings.target }}
+          path: native
+      - name: Normalize native artifact path
+        run: find native -mindepth 2 -type f -name '*.node' -exec mv {} native/ \;
+        shell: bash
+      - name: Download TypeScript output
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Normalize TypeScript output path
+        run: find dist -mindepth 2 -type f -exec mv {} dist/ \;
+        shell: bash
+      - name: List packages
+        run: ls -R .
+        shell: bash
+      - name: Test bindings
+        run: pnpm test
+  test-macos:
+    name: Test bindings on ${{ matrix.settings.target }} - node@${{ matrix.node }}
+    needs:
+      - build
+      - build-macos
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
           - host: macos-15
             target: x86_64-apple-darwin
             architecture: x64
@@ -341,8 +430,9 @@ jobs:
     needs:
       - lint
       - test-freebsd
-      - test-macOS-windows-binding
+      - test-windows-binding
       - test-linux-binding
+      - test-macos
     steps:
       - uses: actions/checkout@v7
       - name: setup pnpm
