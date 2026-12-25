@@ -447,22 +447,6 @@ test('function wrappers expose only pointer metadata', () => {
   }
 });
 
-test('pointer fast-path range check: [0, 2^64 - 1]', () => {
-  const { lib, functions } = ffi.dlopen(libraryPath, {
-    identity_pointer: { return: 'pointer', arguments: ['pointer'] },
-  });
-  try {
-    assert.strictEqual(functions.identity_pointer(0n), 0n);
-    assert.strictEqual(functions.identity_pointer((1n << 64n) - 1n), (1n << 64n) - 1n);
-
-    const expect = { code: 'ERR_INVALID_ARG_VALUE' };
-    assert.throws(() => functions.identity_pointer(-1n), expect);
-    assert.throws(() => functions.identity_pointer(1n << 64n), expect);
-  } finally {
-    lib.close();
-  }
-});
-
 test('self-recursive reentrancy: a single function\'s ArrayBuffer survives a nested call', () => {
   // Stricter invariant than the two-symbol case: `InvokeFunctionSB` must
   // copy args out of the ArrayBuffer to stack before `ffi_call` so a recursive

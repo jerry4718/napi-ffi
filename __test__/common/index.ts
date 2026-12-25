@@ -48,10 +48,10 @@ function ensureFixtureLibrary() {
 
 ensureFixtureLibrary();
 
-const { isize, usize, nativeSize } =
+const { isize, usize, usizeWrap, usizeMax } =
   process.arch === "ia32" || process.arch === "arm"
-    ? { isize: "i32", usize: "u32", nativeSize: Number }
-    : { isize: "i64", usize: "u64", nativeSize: BigInt };
+    ? { isize: "i32", usize: "u32", usizeWrap: Number, usizeMax: (1n << 32n) - 1n }
+    : { isize: "i64", usize: "u64", usizeWrap: BigInt, usizeMax: (1n << 64n) - 1n };
 
 const fixtureSymbols = {
   add_i8: { arguments: ["i8", "i8"], return: "i8" },
@@ -124,4 +124,4 @@ function cString(value: string) {
   return Buffer.from(`${value}\0`);
 }
 
-export { cString, fixtureSymbols, libraryPath, isize, usize, nativeSize };
+export { cString, fixtureSymbols, libraryPath, isize, usize, usizeWrap, usizeMax };

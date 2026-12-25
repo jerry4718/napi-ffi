@@ -12,6 +12,7 @@ pub(crate) trait ClosureUserdata: 'static {
   fn argument_count(&self) -> usize;
   fn env_address(&self) -> usize;
   fn return_size(&self) -> usize;
+  fn ensure_thread(&self);
   unsafe fn dispatch(&self, env: &Env, args: &[*const c_void], result: *mut c_void);
 }
 
@@ -21,6 +22,8 @@ unsafe extern "C" fn callback_trampoline<U: ClosureUserdata>(
   args: *const *const c_void,
   userdata: &Arc<U>,
 ) {
+  // A callback invoked from another thread must not enter Node-API/V8.
+  userdata.ensure_thread();
   let result_ptr = result as *mut u8 as *mut c_void;
   let return_size = userdata.return_size();
   if return_size > 0 {

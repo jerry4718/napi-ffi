@@ -33,6 +33,13 @@ impl ClosureUserdata for CallbackState {
     self.signature.return_type.size()
   }
 
+  fn ensure_thread(&self) {
+    if self.thread_id != thread::current().id() {
+      eprintln!("Callbacks can only be invoked on the system thread they were created on");
+      process::abort();
+    }
+  }
+
   unsafe fn dispatch(&self, env: &Env, args: &[*const c_void], result: *mut c_void) {
     dispatch_callback(self, env, args, result);
   }
@@ -55,11 +62,6 @@ fn dispatch_callback(
   args: &[*const c_void],
   result: *mut c_void,
 ) {
-  if state.thread_id != thread::current().id() {
-    eprintln!("Callbacks can only be invoked on the system thread they were created on");
-    process::abort();
-  }
-
   let mut values: Vec<Unknown<'static>> = Vec::with_capacity(state.signature.arguments.len());
   for (index, kind) in state.signature.arguments.iter().enumerate() {
     let Ok(value) = (unsafe { kind.read_js(env, args[index]) }) else {
