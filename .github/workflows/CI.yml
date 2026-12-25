@@ -36,6 +36,7 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+          architecture: x64
       - name: Install
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -54,37 +55,48 @@ jobs:
       matrix:
         settings:
           - host: windows-2022
-            build: pnpm run build:native --target x86_64-pc-windows-msvc
             target: x86_64-pc-windows-msvc
+            architecture: x64
+            build: pnpm run build:native --target x86_64-pc-windows-msvc
           - host: windows-2022
-            build: pnpm run build:native --target i686-pc-windows-msvc
             target: i686-pc-windows-msvc
+            architecture: x64
+            build: pnpm run build:native --target i686-pc-windows-msvc
           - host: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            build: pnpm run build:native --target x86_64-unknown-linux-gnu --use-napi-cross
+            architecture: x64
+            build: pnpm run build:native --target x86_64-unknown-linux-gnu
           - host: ubuntu-22.04
             target: x86_64-unknown-linux-musl
+            architecture: x64
             build: pnpm run build:native --target x86_64-unknown-linux-musl -x
-          - host: ubuntu-22.04
+          - host: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
-            build: pnpm run build:native --target aarch64-unknown-linux-gnu --use-napi-cross
+            architecture: arm64
+            build: pnpm run build:native --target aarch64-unknown-linux-gnu
           - host: ubuntu-22.04
             target: armv7-unknown-linux-gnueabihf
+            architecture: x64
             build: pnpm run build:native --target armv7-unknown-linux-gnueabihf --use-napi-cross
           - host: ubuntu-22.04
             target: aarch64-linux-android
+            architecture: x64
             build: pnpm run build:native --target aarch64-linux-android
           - host: ubuntu-22.04
             target: armv7-linux-androideabi
+            architecture: x64
             build: pnpm run build:native --target armv7-linux-androideabi
-          - host: ubuntu-22.04
+          - host: ubuntu-22.04-arm
             target: aarch64-unknown-linux-musl
+            architecture: arm64
             build: pnpm run build:native --target aarch64-unknown-linux-musl -x
-          - host: windows-2022
+          - host: windows-11-arm
             target: aarch64-pc-windows-msvc
+            architecture: arm64
             build: pnpm run build:native --target aarch64-pc-windows-msvc
           - host: ubuntu-22.04
             target: x86_64-unknown-freebsd
+            architecture: x64
             build: pnpm run build:native --target x86_64-unknown-freebsd -x
     name: stable - ${{ matrix.settings.target }} - node@22
     runs-on: ${{ matrix.settings.host }}
@@ -97,6 +109,7 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+          architecture: ${{ matrix.settings.architecture }}
       - name: Install
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -117,6 +130,11 @@ jobs:
         if: ${{ contains(matrix.settings.target, 'musl') || contains(matrix.settings.target, 'freebsd') }}
         with:
           version: 0.15.2
+      - name: Setup zig for FFI fixture
+        if: ${{ matrix.settings.target == 'x86_64-pc-windows-msvc' }}
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
       - name: Install cargo-zigbuild
         uses: taiki-e/install-action@v2
         if: ${{ contains(matrix.settings.target, 'musl') || contains(matrix.settings.target, 'freebsd') }}
@@ -143,6 +161,11 @@ jobs:
       - name: Build TypeScript output
         if: matrix.settings.target == 'x86_64-unknown-linux-gnu'
         run: pnpm run build:ts
+      - name: Build FFI test fixture
+        if: ${{ matrix.settings.target == 'x86_64-pc-windows-msvc' }}
+        run: pnpm run build:ffi-fixture
+        env:
+          FFI_FIXTURE_TARGET: aarch64-pc-windows-msvc
       - name: Upload native artifact
         uses: actions/upload-artifact@v7
         with:
@@ -156,16 +179,25 @@ jobs:
           name: dist
           path: 'dist/*'
           if-no-files-found: error
+      - name: Upload FFI test fixture
+        if: ${{ matrix.settings.target == 'x86_64-pc-windows-msvc' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ffi-fixture-aarch64-pc-windows-msvc
+          path: __test__/common/ffi_test_library.dll
+          if-no-files-found: error
   build-macos:
     strategy:
       fail-fast: false
       matrix:
         settings:
-          - host: macos-15
+          - host: macos-15-intel
             target: x86_64-apple-darwin
+            architecture: x64
             build: pnpm run build:native --target x86_64-apple-darwin
           - host: macos-15
             target: aarch64-apple-darwin
+            architecture: arm64
             build: pnpm run build:native --target aarch64-apple-darwin
     name: stable - ${{ matrix.settings.target }} - node@22
     runs-on: ${{ matrix.settings.host }}
@@ -178,6 +210,7 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+          architecture: ${{ matrix.settings.architecture }}
       - name: Install
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -217,11 +250,20 @@ jobs:
         with:
           name: bindings-x86_64-unknown-freebsd
           path: native
+      - name: Download TypeScript output
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Normalize TypeScript output path
+        run: find dist -mindepth 2 -type f -exec mv {} dist/ \;
+        shell: bash
       - name: Start VM
         uses: cross-platform-actions/action@v1.8.0
         with:
           operating_system: freebsd
           version: '15.1'
+          architecture: x86-64
           shell: bash
           memory: 8G
           cpu_count: 3
@@ -231,18 +273,18 @@ jobs:
         env:
           DEBUG: napi:*
         run: |
-          sudo pkg install -y -f node libnghttp2
+          sudo pkg install -y -f node22 npm-node22 libnghttp2 zig
           echo "~~~~ node -v ~~~~"
           node -v
+          npm -v
           pwd
           ls -lah
           whoami
           freebsd-version
-          node - <<'JS'
-          const ffi = require('./native/napi-ffi.freebsd-x64.node');
-          if (typeof ffi.pointerMax() !== 'bigint') throw new Error('unexpected pointer max');
-          console.log('FreeBSD binding OK');
-          JS
+          sudo npm install -g pnpm@12.21.0
+          pnpm install --force
+          pnpm run build:ffi-fixture
+          pnpm run test:ci
   test-windows-binding:
     name: Test bindings on ${{ matrix.settings.target }} - node@${{ matrix.node }}
     needs:
@@ -254,6 +296,12 @@ jobs:
           - host: windows-2022
             target: x86_64-pc-windows-msvc
             architecture: x64
+          - host: windows-2022
+            target: i686-pc-windows-msvc
+            architecture: x86
+          - host: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            architecture: arm64
         node:
           - '22'
     runs-on: ${{ matrix.settings.host }}
@@ -268,6 +316,7 @@ jobs:
           cache: pnpm
           architecture: ${{ matrix.settings.architecture }}
       - name: setup zig
+        if: ${{ matrix.settings.target != 'aarch64-pc-windows-msvc' }}
         uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
@@ -293,7 +342,14 @@ jobs:
       - name: List packages
         run: ls -R .
         shell: bash
+      - name: Download FFI test fixture
+        if: ${{ matrix.settings.target == 'aarch64-pc-windows-msvc' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ffi-fixture-aarch64-pc-windows-msvc
+          path: __test__/common
       - name: Build FFI test fixture
+        if: ${{ matrix.settings.target != 'aarch64-pc-windows-msvc' }}
         run: pnpm run build:ffi-fixture
         env:
           FFI_FIXTURE_TARGET: ${{ matrix.settings.target }}
@@ -308,7 +364,7 @@ jobs:
       fail-fast: false
       matrix:
         settings:
-          - host: macos-15
+          - host: macos-15-intel
             target: x86_64-apple-darwin
             architecture: x64
           - host: macos-15
@@ -360,21 +416,31 @@ jobs:
       - name: Test bindings
         run: pnpm run test:ci
   test-linux-binding:
-    name: Test ${{ matrix.target }} - node@${{ matrix.node }}
+    name: Test ${{ matrix.settings.target }} - node@${{ matrix.node }}
     needs:
       - build
     strategy:
       fail-fast: false
       matrix:
-        target:
-          - x86_64-unknown-linux-gnu
-          - x86_64-unknown-linux-musl
-          - aarch64-unknown-linux-gnu
-          - aarch64-unknown-linux-musl
-          - armv7-unknown-linux-gnueabihf
+        settings:
+          - target: x86_64-unknown-linux-gnu
+            host: ubuntu-22.04
+            architecture: x64
+          - target: x86_64-unknown-linux-musl
+            host: ubuntu-22.04
+            architecture: x64
+          - target: aarch64-unknown-linux-gnu
+            host: ubuntu-22.04-arm
+            architecture: arm64
+          - target: aarch64-unknown-linux-musl
+            host: ubuntu-22.04-arm
+            architecture: arm64
+          - target: armv7-unknown-linux-gnueabihf
+            host: ubuntu-22.04
+            architecture: x64
         node:
           - '22'
-    runs-on: ${{ contains(matrix.target, 'aarch64') && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    runs-on: ${{ matrix.settings.host }}
     steps:
       - uses: actions/checkout@v7
       - name: setup pnpm
@@ -384,6 +450,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
+          architecture: ${{ matrix.settings.architecture }}
       - name: setup zig
         uses: mlugg/setup-zig@v2
         with:
@@ -392,16 +459,16 @@ jobs:
         id: docker
         run: |
           node -e "
-            if ('${{ matrix.target }}'.startsWith('aarch64')) {
+            if ('${{ matrix.settings.target }}'.startsWith('aarch64')) {
               console.log('PLATFORM=linux/arm64')
-            } else if ('${{ matrix.target }}'.startsWith('armv7')) {
+            } else if ('${{ matrix.settings.target }}'.startsWith('armv7')) {
               console.log('PLATFORM=linux/arm/v7')
             } else {
               console.log('PLATFORM=linux/amd64')
             }
           " >> $GITHUB_OUTPUT
           node -e "
-            if ('${{ matrix.target }}'.endsWith('-musl')) {
+            if ('${{ matrix.settings.target }}'.endsWith('-musl')) {
               console.log('IMAGE=node:${{ matrix.node }}-alpine')
             } else {
               console.log('IMAGE=node:${{ matrix.node }}-slim')
@@ -414,7 +481,7 @@ jobs:
       - name: Download artifacts
         uses: actions/download-artifact@v8
         with:
-          name: bindings-${{ matrix.target }}
+          name: bindings-${{ matrix.settings.target }}
           path: native
       - name: Normalize native artifact path
         run: find native -mindepth 2 -type f -name '*.node' -exec mv {} native/ \;
@@ -433,14 +500,14 @@ jobs:
       - name: Build FFI test fixture
         run: pnpm run build:ffi-fixture
         env:
-          FFI_FIXTURE_TARGET: ${{ matrix.target }}
+          FFI_FIXTURE_TARGET: ${{ matrix.settings.target }}
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
-        if: ${{ contains(matrix.target, 'armv7') }}
+        if: ${{ contains(matrix.settings.target, 'armv7') }}
         with:
           platforms: all
       - run: docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
-        if: ${{ contains(matrix.target, 'armv7') }}
+        if: ${{ contains(matrix.settings.target, 'armv7') }}
       - name: Test bindings
         uses: tj-actions/docker-run@v2
         with:
@@ -466,6 +533,7 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+          architecture: x64
       - name: Install dependencies
         run: pnpm install
       - name: Download TypeScript output
