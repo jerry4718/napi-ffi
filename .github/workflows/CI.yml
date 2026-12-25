@@ -130,11 +130,6 @@ jobs:
         if: ${{ contains(matrix.settings.target, 'musl') || contains(matrix.settings.target, 'freebsd') }}
         with:
           version: 0.15.2
-      - name: Setup zig for FFI fixture
-        if: ${{ matrix.settings.target == 'x86_64-pc-windows-msvc' }}
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.16.0
       - name: Install cargo-zigbuild
         uses: taiki-e/install-action@v2
         if: ${{ contains(matrix.settings.target, 'musl') || contains(matrix.settings.target, 'freebsd') }}
@@ -161,12 +156,6 @@ jobs:
       - name: Build TypeScript output
         if: matrix.settings.target == 'x86_64-unknown-linux-gnu'
         run: pnpm run build:ts
-      - name: Build FFI test fixture
-        if: ${{ matrix.settings.target == 'x86_64-pc-windows-msvc' }}
-        run: pnpm run build:ffi-fixture
-        env:
-          # Zig 0.16 fails building its ARM64 MSVC compiler-rt; plain C exports are ABI-compatible with GNU.
-          FFI_FIXTURE_TARGET: aarch64-pc-windows-gnu
       - name: Upload native artifact
         uses: actions/upload-artifact@v7
         with:
@@ -179,13 +168,6 @@ jobs:
         with:
           name: dist
           path: 'dist/*'
-          if-no-files-found: error
-      - name: Upload FFI test fixture
-        if: ${{ matrix.settings.target == 'x86_64-pc-windows-msvc' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ffi-fixture-aarch64-pc-windows-msvc
-          path: __test__/common/ffi_test_library.dll
           if-no-files-found: error
   build-macos:
     strategy:
@@ -274,7 +256,7 @@ jobs:
         env:
           DEBUG: napi:*
         run: |
-          sudo pkg install -y -f node22 npm-node22 libnghttp2 zig
+          sudo pkg install -y -f node22 npm-node22 libnghttp2 rust
           echo "~~~~ node -v ~~~~"
           node -v
           npm -v
@@ -316,11 +298,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
           architecture: ${{ matrix.settings.architecture }}
-      - name: setup zig
-        if: ${{ matrix.settings.target != 'aarch64-pc-windows-msvc' }}
-        uses: mlugg/setup-zig@v2
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          version: 0.16.0
+          toolchain: stable
+          targets: ${{ matrix.settings.target }}
       # use --force to download the all platform/arch dependencies
       - name: Install dependencies
         run: pnpm install --force
@@ -343,14 +325,7 @@ jobs:
       - name: List packages
         run: ls -R .
         shell: bash
-      - name: Download FFI test fixture
-        if: ${{ matrix.settings.target == 'aarch64-pc-windows-msvc' }}
-        uses: actions/download-artifact@v8
-        with:
-          name: ffi-fixture-aarch64-pc-windows-msvc
-          path: __test__/common
       - name: Build FFI test fixture
-        if: ${{ matrix.settings.target != 'aarch64-pc-windows-msvc' }}
         run: pnpm run build:ffi-fixture
         env:
           FFI_FIXTURE_TARGET: ${{ matrix.settings.target }}
@@ -384,10 +359,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
           architecture: ${{ matrix.settings.architecture }}
-      - name: setup zig
-        uses: mlugg/setup-zig@v2
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          version: 0.16.0
+          toolchain: stable
+          targets: ${{ matrix.settings.target }}
       # use --force to download the all platform/arch dependencies
       - name: Install dependencies
         run: pnpm install --force
@@ -452,10 +428,23 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
           architecture: ${{ matrix.settings.architecture }}
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.settings.target }}
       - name: setup zig
+        if: ${{ contains(matrix.settings.target, 'musl') || contains(matrix.settings.target, 'armv7') }}
         uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: 0.15.2
+      - name: Install cargo-zigbuild
+        uses: taiki-e/install-action@v2
+        if: ${{ contains(matrix.settings.target, 'musl') || contains(matrix.settings.target, 'armv7') }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tool: cargo-zigbuild
       - name: Output docker params
         id: docker
         run: |
@@ -502,6 +491,7 @@ jobs:
         run: pnpm run build:ffi-fixture
         env:
           FFI_FIXTURE_TARGET: ${{ matrix.settings.target }}
+          FFI_FIXTURE_USE_ZIGBUILD: ${{ contains(matrix.settings.target, 'musl') || contains(matrix.settings.target, 'armv7') }}
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
         if: ${{ contains(matrix.settings.target, 'armv7') }}

@@ -15,7 +15,7 @@ catalog:
 
 supportedArchitectures:
   os: [current, darwin, linux, win32]
-  cpu: [current, x64, arm64, arm]
+  cpu: [current, x64, arm64, arm, ia32]
   libc: [current, glibc, musl]
 permissions:
   tsdown:

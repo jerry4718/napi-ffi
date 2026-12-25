@@ -1,0 +1,13 @@
+[package]
+name = "ffi-test-library"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+deny-executable-memory = []
+
+[dependencies]
+libc.workspace = true

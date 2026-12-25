@@ -1,5 +1,5 @@
 [package]
-edition = "2021"
+edition = "2024"
 name = "napi-ffi"
 version = "0.1.0"
 
@@ -21,3 +21,13 @@ napi-build = "2.8.0"
 lto = true
 codegen-units = 1
 strip = "symbols"
+
+[workspace]
+members = [
+  "crates/bench-library",
+  "crates/ffi-test-library",
+]
+resolver = "3"
+
+[workspace.dependencies]
+libc = "0.2.192"
