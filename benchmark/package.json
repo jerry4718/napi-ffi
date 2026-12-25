@@ -3,13 +3,11 @@
   "dependencies": {
     "@mmty/napi-ffi": "workspace:*",
     "@oxc-node/core": "catalog:",
-    "ffi-napi": "catalog:",
     "ffi-rs": "catalog:",
     "koffi": "catalog:",
     "tinybench": "catalog:"
   },
   "devDependencies": {
-    "@types/ffi-napi": "catalog:",
     "@types/node": "^26.6.12"
   }
 }
