@@ -55,46 +55,43 @@ jobs:
         settings:
           - host: macos-latest
             target: x86_64-apple-darwin
-            build: pnpm build --target x86_64-apple-darwin
+            build: pnpm run build:native --target x86_64-apple-darwin && pnpm run build:ts
           - host: windows-latest
-            build: pnpm build --target x86_64-pc-windows-msvc
+            build: pnpm run build:native --target x86_64-pc-windows-msvc && pnpm run build:ts
             target: x86_64-pc-windows-msvc
           - host: windows-latest
-            build: pnpm build --target i686-pc-windows-msvc
+            build: pnpm run build:native --target i686-pc-windows-msvc && pnpm run build:ts
             target: i686-pc-windows-msvc
           - host: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            build: pnpm build --target x86_64-unknown-linux-gnu --use-napi-cross
+            build: pnpm run build:native --target x86_64-unknown-linux-gnu --use-napi-cross && pnpm run build:ts
           - host: ubuntu-latest
             target: x86_64-unknown-linux-musl
-            build: pnpm build --target x86_64-unknown-linux-musl -x
+            build: pnpm run build:native --target x86_64-unknown-linux-musl -x && pnpm run build:ts
           - host: macos-latest
             target: aarch64-apple-darwin
-            build: pnpm build --target aarch64-apple-darwin
+            build: pnpm run build:native --target aarch64-apple-darwin && pnpm run build:ts
           - host: ubuntu-latest
             target: aarch64-unknown-linux-gnu
-            build: pnpm build --target aarch64-unknown-linux-gnu --use-napi-cross
+            build: pnpm run build:native --target aarch64-unknown-linux-gnu --use-napi-cross && pnpm run build:ts
           - host: ubuntu-latest
             target: armv7-unknown-linux-gnueabihf
-            build: pnpm build --target armv7-unknown-linux-gnueabihf --use-napi-cross
+            build: pnpm run build:native --target armv7-unknown-linux-gnueabihf --use-napi-cross && pnpm run build:ts
           - host: ubuntu-latest
             target: aarch64-linux-android
-            build: pnpm build --target aarch64-linux-android
+            build: pnpm run build:native --target aarch64-linux-android && pnpm run build:ts
           - host: ubuntu-latest
             target: armv7-linux-androideabi
-            build: pnpm build --target armv7-linux-androideabi
+            build: pnpm run build:native --target armv7-linux-androideabi && pnpm run build:ts
           - host: ubuntu-latest
             target: aarch64-unknown-linux-musl
-            build: pnpm build --target aarch64-unknown-linux-musl -x
+            build: pnpm run build:native --target aarch64-unknown-linux-musl -x && pnpm run build:ts
           - host: windows-latest
             target: aarch64-pc-windows-msvc
-            build: pnpm build --target aarch64-pc-windows-msvc
+            build: pnpm run build:native --target aarch64-pc-windows-msvc && pnpm run build:ts
           - host: ubuntu-latest
             target: x86_64-unknown-freebsd
-            build: pnpm build --target x86_64-unknown-freebsd -x
-          - host: ubuntu-latest
-            target: wasm32-wasip1-threads
-            build: pnpm build --target wasm32-wasip1-threads
+            build: pnpm run build:native --target x86_64-unknown-freebsd -x && pnpm run build:ts
     name: stable - ${{ matrix.settings.target }} - node@22
     runs-on: ${{ matrix.settings.host }}
     steps:
@@ -151,17 +148,9 @@ jobs:
         shell: bash
       - name: Upload artifact
         uses: actions/upload-artifact@v7
-        if: matrix.settings.target != 'wasm32-wasip1-threads'
         with:
           name: bindings-${{ matrix.settings.target }}
-          path: '*.node'
-          if-no-files-found: error
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        if: matrix.settings.target == 'wasm32-wasip1-threads'
-        with:
-          name: bindings-${{ matrix.settings.target }}
-          path: '*.wasm'
+          path: 'native/*.node'
           if-no-files-found: error
   test-freebsd:
     runs-on: ubuntu-latest
@@ -174,7 +163,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: bindings-x86_64-unknown-freebsd
-          path: .
+          path: native
       - name: Start VM
         uses: cross-platform-actions/action@v1.8.0
         with:
@@ -196,8 +185,11 @@ jobs:
           ls -lah
           whoami
           freebsd-version
-          node simple-test.js
-          node -e "require('./index.js')"
+          node - <<'JS'
+          const ffi = require('./native/napi-ffi.freebsd-x64.node');
+          if (typeof ffi.pointerMax() !== 'bigint') throw new Error('unexpected pointer max');
+          console.log('FreeBSD binding OK');
+          JS
   test-macOS-windows-binding:
     name: Test bindings on ${{ matrix.settings.target }} - node@${{ matrix.node }}
     needs:
@@ -235,7 +227,12 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: bindings-${{ matrix.settings.target }}
-          path: .
+          path: native
+      - name: Normalize native artifact path
+        run: find native -mindepth 2 -type f -name '*.node' -exec mv {} native/ \;
+        shell: bash
+      - name: Build TypeScript output
+        run: pnpm run build:ts
       - name: List packages
         run: ls -R .
         shell: bash
@@ -293,7 +290,12 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: bindings-${{ matrix.target }}
-          path: .
+          path: native
+      - name: Normalize native artifact path
+        run: find native -mindepth 2 -type f -name '*.node' -exec mv {} native/ \;
+        shell: bash
+      - name: Build TypeScript output
+        run: pnpm run build:ts
       - name: List packages
         run: ls -R .
         shell: bash
@@ -311,34 +313,6 @@ jobs:
           name: test-binding
           options: -v ${{ steps.docker.outputs.PNPM_STORE_PATH }}:${{ steps.docker.outputs.PNPM_STORE_PATH }} -v ${{ github.workspace }}:${{ github.workspace }} -w ${{ github.workspace }} --platform ${{ steps.docker.outputs.PLATFORM }}
           args: npm run test
-  test-wasi:
-    name: Test WASI target
-    needs:
-      - build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: setup pnpm
-        uses: pnpm/action-setup@v6
-      - name: Setup node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install
-      - name: Download artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: bindings-wasm32-wasip1-threads
-          path: .
-      - name: List packages
-        run: ls -R .
-        shell: bash
-      - name: Test bindings
-        run: pnpm test
-        env:
-          NAPI_RS_FORCE_WASI: 1
   publish:
     name: Publish
     runs-on: ubuntu-latest
@@ -347,7 +321,6 @@ jobs:
       - test-freebsd
       - test-macOS-windows-binding
       - test-linux-binding
-      - test-wasi
     steps:
       - uses: actions/checkout@v7
       - name: setup pnpm
@@ -359,6 +332,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install
+      - name: Build TypeScript output
+        run: pnpm run build:ts
       - name: Download all artifacts
         uses: actions/download-artifact@v8
         with:
