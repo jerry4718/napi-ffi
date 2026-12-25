@@ -1,129 +1,120 @@
+import type { DynamicLibrary } from "./library";
 import { invalidArgType, invalidArgValue } from './errors'
 import { native } from './native'
 import type { FfiKind } from "../native";
 
 export type Nullable<T> = T | null
-export type Optional<T> = T | undefined
 
-export type FFIType =
-  | 'void'
-  | ('i8' | 'int8')
-  | ('u8' | 'uint8' | 'bool' | 'char')
-  | ('i16' | 'int16')
-  | ('u16' | 'uint16')
-  | ('i32' | 'int32')
-  | ('u32' | 'uint32')
-  | ('i64' | 'int64')
-  | ('u64' | 'uint64')
-  | ('f32' | 'float' | 'float32')
-  | ('f64' | 'double' | 'float64')
-  | ('ptr' | 'pointer')
-  | ('str' | 'string')
-  | 'buffer'
-  | 'arraybuffer'
-  | 'function'
-
-export interface FFISignature {
-  return: FFIType
-  arguments: readonly FFIType[]
+export interface FunctionSignature {
+  return?: ReturnType | undefined;
+  arguments?: readonly ArgumentType[] | undefined;
 }
 
-export type Definitions = Record<string, FFISignature>
-
-export type FFIArgValue<T extends FFIType> =
-  T extends
-    | 'i8'
-    | 'int8'
-    | 'u8'
-    | 'uint8'
-    | 'bool'
-    | 'char'
-    | 'i16'
-    | 'int16'
-    | 'u16'
-    | 'uint16'
-    | 'i32'
-    | 'int32'
-    | 'u32'
-    | 'uint32'
-    | 'f32'
-    | 'float'
-    | 'float32'
-    | 'f64'
-    | 'double'
-    | 'float64'
-    ? number
-    : T extends 'i64' | 'int64' | 'u64' | 'uint64'
-      ? bigint | number
-      : T extends 'pointer' | 'ptr' | 'buffer' | 'arraybuffer' | 'function'
-        ? Optional<Nullable<bigint | Buffer | ArrayBuffer | ArrayBufferView>>
-        : T extends 'string' | 'str'
-          ? Optional<Nullable<string | bigint | Buffer | ArrayBuffer | ArrayBufferView>>
-          : never
-
-export type FFIReturnValue<T extends Optional<FFIType>> =
-  T extends undefined | 'void'
-    ? void
-    : T extends
-          | 'i8'
-          | 'int8'
-          | 'u8'
-          | 'uint8'
-          | 'bool'
-          | 'char'
-          | 'i16'
-          | 'int16'
-          | 'u16'
-          | 'uint16'
-          | 'i32'
-          | 'int32'
-          | 'u32'
-          | 'uint32'
-          | 'f32'
-          | 'float'
-          | 'float32'
-          | 'f64'
-          | 'double'
-          | 'float64'
-      ? number
-      : bigint
-
-export type FFICallbackReturnValue<T extends Optional<FFIType>> =
-  T extends undefined | 'void'
-    ? void
-    : T extends 'pointer' | 'ptr' | 'buffer' | 'arraybuffer' | 'function'
-      ? Optional<Nullable<bigint>>
-      : T extends 'string' | 'str'
-        ? never
-        : FFIReturnValue<T>
-
-export type SignatureReturn<S> = S extends { return: infer T extends FFIType } ? T : undefined
-export type SignatureArguments<S> =
-  S extends { arguments: infer T extends readonly FFIType[] } ? T : readonly []
-
-export type MapFFIArgs<T> =
-  T extends readonly [infer H extends FFIType, ...infer R extends readonly FFIType[]]
-    ? [FFIArgValue<H>, ...MapFFIArgs<R>]
-    : []
-
-export type ForeignFunction<S> = ((
-  ...args: MapFFIArgs<SignatureArguments<S>>
-) => FFIReturnValue<SignatureReturn<S>>) & { readonly pointer: bigint }
-
-export type ResolvedFunctions<T extends Definitions> = {
-  [K in keyof T]: ForeignFunction<T[K]>
+export interface FunctionDefinitions {
+  [symbol: string]: FunctionSignature;
 }
 
-export type ResolvedSymbols = Record<string, bigint>
+export type CallbackFunction<
+  R extends ReturnType = any,
+  P extends readonly ArgumentType[] = any[],
+> = (...args: { [K in keyof P]: ArgumentTypeMap[DataTypeMap[P[K]]] }) => ReturnTypeMap[DataTypeMap[R]];
+
+export interface WrappedFunction<
+  R extends ReturnType = any,
+  P extends readonly ArgumentType[] = any[],
+> extends CallbackFunction<R, P> {
+  readonly pointer: bigint;
+}
+
+export type CallbackFunctionFromSignature<T extends FunctionSignature> = CallbackFunction<
+  ReturnTypeFromFunctionSignature<T>,
+  ArgumentTypesFromFunctionSignature<T>
+>;
+
+export type WrappedFunctionFromSignature<T extends FunctionSignature> = WrappedFunction<
+  ReturnTypeFromFunctionSignature<T>,
+  ArgumentTypesFromFunctionSignature<T>
+>;
+
+export type WrappedFunctionsFromDefinitions<T extends FunctionDefinitions> = {
+  [K in keyof T]: WrappedFunctionFromSignature<T[K]>;
+};
+
+export type ReturnTypeFromFunctionSignature<T extends FunctionSignature> = "return" extends keyof T
+  ? T extends { return: infer R extends ReturnType }
+    ? R
+    : any
+  : "void";
+
+export type ArgumentTypesFromFunctionSignature<T extends FunctionSignature> = "arguments" extends keyof T
+  ? T extends { arguments: infer P extends readonly ArgumentType[] }
+    ? P
+    : any[]
+  : [];
+
+export interface DynamicLibraryResult<T extends FunctionDefinitions> extends Disposable {
+  lib: DynamicLibrary;
+  functions: WrappedFunctionsFromDefinitions<T>;
+}
+
+export type ReturnType = { [K in keyof DataTypeMap]: K }[keyof DataTypeMap];
+export type ArgumentType = Exclude<ReturnType, "void">;
+
+export interface DataTypeMap {
+  void: "void";
+  char: "number";
+  bool: "number";
+  i8: "number";
+  int8: "number";
+  u8: "number";
+  uint8: "number";
+  i16: "number";
+  int16: "number";
+  u16: "number";
+  uint16: "number";
+  i32: "number";
+  int32: "number";
+  u32: "number";
+  uint32: "number";
+  i64: "bigint";
+  int64: "bigint";
+  u64: "bigint";
+  uint64: "bigint";
+  float: "number";
+  f32: "number";
+  double: "number";
+  f64: "number";
+  pointer: "pointer";
+  ptr: "pointer";
+  function: "pointer";
+  buffer: "pointer";
+  arraybuffer: "pointer";
+  string: "pointer";
+  str: "pointer";
+}
+
+export interface ArgumentTypeMap {
+  number: number;
+  bigint: bigint;
+  pointer: bigint | string | ArrayBuffer | NodeJS.ArrayBufferView | null;
+}
+
+export interface ReturnTypeMap {
+  void: void;
+  number: number;
+  bigint: bigint;
+  pointer: bigint;
+}
 
 export interface ParsedSignature {
   returnType: FfiKind
   argumentTypes: FfiKind[]
 }
 
-const typesAlias = {
-  VOID: `${native.FfiKind.Void}`,
-  POINTER: `${native.FfiKind.Pointer}`,
+export const types = Object.freeze({
+  __proto__: null,
+  VOID: "void",
+  POINTER: "pointer",
   BUFFER: "buffer",
   ARRAY_BUFFER: "arraybuffer",
   FUNCTION: "function",
@@ -132,23 +123,17 @@ const typesAlias = {
   STRING: "string",
   FLOAT: "float",
   DOUBLE: "double",
-  INT_8: `${native.FfiKind.Int8}`,
-  UINT_8: `${native.FfiKind.Uint8}`,
-  INT_16: `${native.FfiKind.Int16}`,
-  UINT_16: `${native.FfiKind.Uint16}`,
-  INT_32: `${native.FfiKind.Int32}`,
-  UINT_32: `${native.FfiKind.Uint32}`,
-  INT_64: `${native.FfiKind.Int64}`,
-  UINT_64: `${native.FfiKind.Uint64}`,
-  FLOAT_32: `${native.FfiKind.Float32}`,
-  FLOAT_64: `${native.FfiKind.Float64}`,
-} as const;
-
-export const types = Object.freeze(
-  Object.assign(Object.create(null), typesAlias) as typeof typesAlias,
-);
-
-export type Types = typeof types;
+  INT_8: "int8",
+  UINT_8: "uint8",
+  INT_16: "int16",
+  UINT_16: "uint16",
+  INT_32: "int32",
+  UINT_32: "uint32",
+  INT_64: "int64",
+  UINT_64: "uint64",
+  FLOAT_32: "float32",
+  FLOAT_64: "float64",
+});
 
 const CHAR_IS_SIGNED = native.charIsSigned()
 

@@ -1,9 +1,9 @@
-import test from 'ava';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const assert = require('node:assert');
-const ffi = require('@mmty/napi-ffi');
-const { fixtureSymbols, libraryPath } = require('../common');
+import assert from 'node:assert';
+import * as ffi from '@mmty/napi-ffi';
+import * as common from '../common/index.ts';
+import { test } from '../common/test.ts';
+
+const { fixtureSymbols, libraryPath } = common;
 
 test('getFunctions uses the same signature cache as getFunction', () => {
   const lib = new ffi.DynamicLibrary(libraryPath);

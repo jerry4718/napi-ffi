@@ -86,7 +86,8 @@
     "lint": "oxlint",
     "prepublishOnly": "napi prepublish -t npm",
     "test": "ava",
-    "typecheck": "tsc --noEmit -p typecheck/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:api": "tsc --noEmit -p typecheck/tsconfig.json",
     "version": "napi version"
   },
   "devDependencies": {

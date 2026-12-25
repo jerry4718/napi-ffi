@@ -1,20 +1,13 @@
-import test from 'ava';
+import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import * as ffi from '@mmty/napi-ffi';
+import * as common from '../common/index.ts';
+import { gcUntil } from '../common/gc.ts';
+import { test } from '../common/test.ts';
+
 const require = createRequire(import.meta.url);
-<<<<<<<< HEAD:__test__/node-internal/ffi-calls.spec.ts
-// Flags:  --expose-gc
-========
->>>>>>>> e1afc85 (test: reorganize Node internal FFI tests):__test__/archive/ffi-calls.spec.ts
-const common = require('../common');
-const { gcUntil } = require('../common/gc');
-const assert = require('node:assert');
-const { spawnSync } = require('node:child_process');
-const ffi = require('@mmty/napi-ffi');
-<<<<<<<< HEAD:__test__/node-internal/ffi-calls.spec.ts
-const { cString, fixtureSymbols, libraryPath, nativeSize } = require('../common');
-========
-const { cString, fixtureSymbols, libraryPath } = require('../common');
->>>>>>>> e1afc85 (test: reorganize Node internal FFI tests):__test__/archive/ffi-calls.spec.ts
+const { cString, fixtureSymbols, libraryPath } = common;
 
 function getLibrary() {
   return ffi.dlopen(libraryPath, fixtureSymbols);

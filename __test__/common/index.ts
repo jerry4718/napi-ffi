@@ -112,7 +112,7 @@ const fixtureSymbols = {
   array_set_i32: { arguments: ["pointer", usize, "i32"], return: "void" },
   array_get_f64: { arguments: ["pointer", usize], return: "f64" },
   array_set_f64: { arguments: ["pointer", usize, "f64"], return: "void" },
-};
+} as const;
 
 if (!isWindows) {
   Object.assign(fixtureSymbols, {

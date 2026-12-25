@@ -8,18 +8,14 @@ import {
 } from "./errors";
 import { native } from "./native";
 import type {
-  Definitions,
-  FFICallbackReturnValue,
-  FFISignature,
-  ForeignFunction,
-  MapFFIArgs,
+  CallbackFunctionFromSignature,
+  FunctionDefinitions,
+  FunctionSignature,
   Nullable,
-  Optional,
   ParsedSignature,
-  ResolvedFunctions,
-  ResolvedSymbols,
-  SignatureArguments,
-  SignatureReturn,
+  WrappedFunction,
+  WrappedFunctionFromSignature,
+  WrappedFunctionsFromDefinitions,
 } from "./types";
 import {
   isSignatureObject,
@@ -55,7 +51,7 @@ interface LibraryState {
 interface PendingFunction {
   name: string;
   parsed: ParsedSignature;
-  fn?: ForeignFunction<FFISignature>;
+  fn?: WrappedFunction;
   pointer?: bigint;
 }
 
@@ -174,50 +170,45 @@ function resolveSymbolPointer(state: LibraryState, name: string): bigint {
   return pointer;
 }
 
-function createFunction<S extends FFISignature>(
+function createFunction<S extends FunctionSignature>(
   state: LibraryState,
   pointer: bigint,
   parsed: ParsedSignature,
   name: string,
-): ForeignFunction<S> {
+): WrappedFunctionFromSignature<S> {
   const nativeFunction = new native.NativeFunction(
     pointer,
     parsed.argumentTypes,
     parsed.returnType,
   );
-  const wrapper = Object.assign(
-    (...args: MapFFIArgs<SignatureArguments<S>>): any => {
-      if (state.closed) {
-        throw libraryClosed();
-      }
-      try {
-        return nativeFunction.call(args);
-      } catch (error) {
-        throw invalidArgValue(errorMessage(error));
-      }
-    },
-    { pointer },
-  );
+  const wrapper = (...args: unknown[]): any => {
+    if (state.closed) {
+      throw libraryClosed();
+    }
+    try {
+      return nativeFunction.call(args);
+    } catch (error) {
+      throw invalidArgValue(errorMessage(error));
+    }
+  };
+  Object.defineProperty(wrapper, "pointer", {
+    value: pointer,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
   Object.defineProperty(wrapper, "name", { value: name, configurable: true });
   Object.defineProperty(wrapper, "length", {
     value: parsed.argumentTypes.length,
     configurable: true,
   });
-  return wrapper;
-}
-
-export interface DlOpenResult<T extends Optional<Definitions> = undefined> {
-  lib: DynamicLibrary;
-  functions: T extends Definitions
-    ? ResolvedFunctions<T>
-    : Record<string, never>;
-  [Symbol.dispose](): void;
+  return wrapper as WrappedFunctionFromSignature<S>;
 }
 
 export class DynamicLibrary {
   readonly #state: LibraryState;
 
-  constructor(path?: Nullable<string>) {
+  constructor(path: string | null) {
     if (process.platform === "win32") {
       if (arguments.length === 0 || typeof path !== "string") {
         throw invalidArgType("Library path must be a string");
@@ -246,9 +237,9 @@ export class DynamicLibrary {
     return this.#state.path;
   }
 
-  get functions(): Record<string, ForeignFunction<unknown>> {
+  get functions(): Record<string, WrappedFunction> {
     const state = this.#state;
-    const result: Record<string, ForeignFunction<unknown>> = Object.create(
+    const result: Record<string, WrappedFunction> = Object.create(
       null,
     );
     for (const [name, record] of state.functions) {
@@ -257,9 +248,9 @@ export class DynamicLibrary {
     return result;
   }
 
-  get symbols(): ResolvedSymbols {
+  get symbols(): Record<string, bigint> {
     const state = this.#state;
-    const result: ResolvedSymbols = Object.create(null);
+    const result: Record<string, bigint> = Object.create(null);
     for (const [name, pointer] of state.symbols) {
       result[name] = pointer;
     }
@@ -289,10 +280,10 @@ export class DynamicLibrary {
     this.close();
   }
 
-  getFunction<const S extends FFISignature>(
+  getFunction<const S extends FunctionSignature>(
     name: string,
     signature: S,
-  ): ForeignFunction<S> {
+  ): WrappedFunctionFromSignature<S> {
     if (typeof name !== "string") {
       throw invalidArgType("Function name must be a string");
     }
@@ -320,10 +311,10 @@ export class DynamicLibrary {
     return fn;
   }
 
-  toFunction<const S extends FFISignature>(
+  toFunction<const S extends FunctionSignature>(
     pointer: bigint,
     signature: S,
-  ): ForeignFunction<S> {
+  ): WrappedFunctionFromSignature<S> {
     if (typeof pointer !== "bigint") {
       throw invalidArgType("Function pointer must be a bigint");
     }
@@ -343,14 +334,14 @@ export class DynamicLibrary {
     return createFunction<S>(this.#state, pointer, parsed, "<pointer>");
   }
 
-  getFunctions(): Record<string, ForeignFunction<unknown>>;
-  getFunctions<const T extends Definitions>(definitions: T): ResolvedFunctions<T>;
-  getFunctions(definitions?: Definitions): unknown {
+  getFunctions(): { [symbol: string]: WrappedFunction };
+  getFunctions<const T extends FunctionDefinitions>(definitions: T): WrappedFunctionsFromDefinitions<T>;
+  getFunctions(definitions?: FunctionDefinitions): unknown {
     const state = this.#state;
     if (state.closed) {
       throw libraryClosed();
     }
-    const out: Record<string, ForeignFunction<FFISignature>> = Object.create(
+    const out: Record<string, WrappedFunction> = Object.create(
       null,
     );
     if (definitions === undefined) {
@@ -411,7 +402,7 @@ export class DynamicLibrary {
       if (state.closed || pointer === undefined) {
         throw libraryClosed();
       }
-      const fn = createFunction<FFISignature>(
+      const fn = createFunction<FunctionSignature>(
         state,
         pointer,
         item.parsed,
@@ -432,12 +423,12 @@ export class DynamicLibrary {
     return resolveSymbolPointer(this.#state, name);
   }
 
-  getSymbols(): ResolvedSymbols {
+  getSymbols(): Record<string, bigint> {
     const state = this.#state;
     if (state.closed) {
       throw libraryClosed();
     }
-    const result: ResolvedSymbols = Object.create(null);
+    const result: Record<string, bigint> = Object.create(null);
     for (const [name, pointer] of state.symbols) {
       result[name] = pointer;
     }
@@ -445,11 +436,9 @@ export class DynamicLibrary {
   }
 
   registerCallback(callback: () => void): bigint;
-  registerCallback<const S extends FFISignature>(
+  registerCallback<const S extends FunctionSignature>(
     signature: S,
-    callback: (
-      ...args: MapFFIArgs<SignatureArguments<S>>
-    ) => FFICallbackReturnValue<SignatureReturn<S>>,
+    callback: CallbackFunctionFromSignature<S>,
   ): bigint;
   registerCallback(...args: unknown[]): bigint {
     const { parsed, callback } = resolveCallbackArguments(args);

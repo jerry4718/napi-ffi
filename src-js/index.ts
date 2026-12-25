@@ -1,4 +1,5 @@
 import { constants as bufferConstants } from 'node:buffer'
+import type { NonSharedBuffer } from 'node:buffer'
 import { types as utilTypes } from 'node:util'
 
 import {
@@ -11,42 +12,32 @@ import {
   receivedOutOfRange,
 } from './errors'
 import { DynamicLibrary } from './library'
-import type { DlOpenResult } from './library'
 import { native } from './native'
-import type { Definitions, Nullable, Optional } from './types'
+import type {
+  DynamicLibraryResult,
+  FunctionDefinitions,
+  Nullable,
+} from './types'
 
 export { DynamicLibrary }
 export { types } from './types'
 export type {
-  Definitions,
-  FFIArgValue,
-  FFICallbackReturnValue,
-  FFIReturnValue,
-  FFISignature,
-  FFIType,
-  ForeignFunction,
-  MapFFIArgs,
-  ResolvedFunctions,
-  ResolvedSymbols,
-  SignatureArguments,
-  SignatureReturn,
-  Types,
+  ArgumentType,
+  ArgumentTypeMap,
+  ArgumentTypesFromFunctionSignature,
+  CallbackFunction,
+  CallbackFunctionFromSignature,
+  DataTypeMap,
+  DynamicLibraryResult,
+  FunctionDefinitions,
+  FunctionSignature,
+  ReturnType,
+  ReturnTypeFromFunctionSignature,
+  ReturnTypeMap,
+  WrappedFunction,
+  WrappedFunctionFromSignature,
+  WrappedFunctionsFromDefinitions,
 } from './types'
-export type { DlOpenResult } from './library'
-
-export type BufferEncoding =
-  | 'ascii'
-  | 'utf8'
-  | 'utf-8'
-  | 'utf16le'
-  | 'utf-16le'
-  | 'ucs2'
-  | 'ucs-2'
-  | 'base64'
-  | 'base64url'
-  | 'latin1'
-  | 'binary'
-  | 'hex'
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER
 const MAX_UINT64 = 0xffffffffffffffffn
@@ -73,7 +64,7 @@ function validatePointer(value: bigint, label: string): bigint {
   return value
 }
 
-function validateSize(value: Nullable<number>, label: string): number {
+function validateSize(value: number, label: string): number {
   if (typeof value !== 'number') {
     throw invalidArgType(`The ${label} must be a number`)
   }
@@ -99,12 +90,12 @@ function validateInteger(value: number, name: string, min: number): number {
   return value
 }
 
-function getReadAddress(pointer: bigint, offset: Optional<Nullable<number>>): bigint {
+function getReadAddress(pointer: bigint, offset: number): bigint {
   const address = validatePointer(pointer, 'pointer')
   if (address === 0n) {
     throw invalidPointer('Cannot dereference a null pointer')
   }
-  const offsetValue = offset === undefined ? 0 : validateSize(offset, 'offset')
+  const offsetValue = validateSize(offset, 'offset')
   const offsetBig = BigInt(offsetValue)
   if (offsetBig > UINTPTR_MAX - address) {
     throw invalidArgValue('The pointer and offset exceed the platform address range')
@@ -114,8 +105,8 @@ function getReadAddress(pointer: bigint, offset: Optional<Nullable<number>>): bi
 
 function resolveReadAddress(
   pointer: bigint,
-  offset: Optional<Nullable<number>>,
   size: number,
+  offset: number,
 ): bigint {
   const address = getReadAddress(pointer, offset)
   if (BigInt(size - 1) > UINTPTR_MAX - address) {
@@ -126,9 +117,9 @@ function resolveReadAddress(
 
 function getWriteTarget(
   pointer: bigint,
-  offset: Optional<number>,
-  value: Optional<number | bigint>,
   size: number,
+  offset: number,
+  value: number | bigint,
 ): bigint {
   const address = validatePointer(pointer, 'pointer')
   if (address === 0n) {
@@ -214,113 +205,113 @@ function requireFloatValue(value: number, label: 'float' | 'double'): number {
   return value
 }
 
-export function getInt8(pointer: bigint, offset?: Nullable<number>): number {
-  return native.readInt8(resolveReadAddress(pointer, offset, 1))
+export function getInt8(pointer: bigint, offset?: number): number {
+  return native.readInt8(resolveReadAddress(pointer, 1, offset === undefined ? 0 : offset))
 }
 
-export function getUint8(pointer: bigint, offset?: Nullable<number>): number {
-  return native.readUint8(resolveReadAddress(pointer, offset, 1))
+export function getUint8(pointer: bigint, offset?: number): number {
+  return native.readUint8(resolveReadAddress(pointer, 1, offset === undefined ? 0 : offset))
 }
 
-export function getInt16(pointer: bigint, offset?: Nullable<number>): number {
-  return native.readInt16(resolveReadAddress(pointer, offset, 2))
+export function getInt16(pointer: bigint, offset?: number): number {
+  return native.readInt16(resolveReadAddress(pointer, 2, offset === undefined ? 0 : offset))
 }
 
-export function getUint16(pointer: bigint, offset?: Nullable<number>): number {
-  return native.readUint16(resolveReadAddress(pointer, offset, 2))
+export function getUint16(pointer: bigint, offset?: number): number {
+  return native.readUint16(resolveReadAddress(pointer, 2, offset === undefined ? 0 : offset))
 }
 
-export function getInt32(pointer: bigint, offset?: Nullable<number>): number {
-  return native.readInt32(resolveReadAddress(pointer, offset, 4))
+export function getInt32(pointer: bigint, offset?: number): number {
+  return native.readInt32(resolveReadAddress(pointer, 4, offset === undefined ? 0 : offset))
 }
 
-export function getUint32(pointer: bigint, offset?: Nullable<number>): number {
-  return native.readUint32(resolveReadAddress(pointer, offset, 4))
+export function getUint32(pointer: bigint, offset?: number): number {
+  return native.readUint32(resolveReadAddress(pointer, 4, offset === undefined ? 0 : offset))
 }
 
-export function getInt64(pointer: bigint, offset?: Nullable<number>): bigint {
-  return native.readInt64(resolveReadAddress(pointer, offset, 8))
+export function getInt64(pointer: bigint, offset?: number): bigint {
+  return native.readInt64(resolveReadAddress(pointer, 8, offset === undefined ? 0 : offset))
 }
 
-export function getUint64(pointer: bigint, offset?: Nullable<number>): bigint {
-  return native.readUint64(resolveReadAddress(pointer, offset, 8))
+export function getUint64(pointer: bigint, offset?: number): bigint {
+  return native.readUint64(resolveReadAddress(pointer, 8, offset === undefined ? 0 : offset))
 }
 
-export function getFloat32(pointer: bigint, offset?: Nullable<number>): number {
-  return native.readFloat32(resolveReadAddress(pointer, offset, 4))
+export function getFloat32(pointer: bigint, offset?: number): number {
+  return native.readFloat32(resolveReadAddress(pointer, 4, offset === undefined ? 0 : offset))
 }
 
-export function getFloat64(pointer: bigint, offset?: Nullable<number>): number {
-  return native.readFloat64(resolveReadAddress(pointer, offset, 8))
+export function getFloat64(pointer: bigint, offset?: number): number {
+  return native.readFloat64(resolveReadAddress(pointer, 8, offset === undefined ? 0 : offset))
 }
 
 export function setInt8(pointer: bigint, offset: number, value: number): void {
-  const address = getWriteTarget(pointer, offset, value, 1)
-  const validated = requireIntegerNumber(value, -128, 127, 'an int8')
+  const address = getWriteTarget(pointer, 1, offset, value)
+  const validated = requireIntegerNumber(value, -0x80, 0x7f, 'an int8')
   native.writeInt8(address, validated)
 }
 
 export function setUint8(pointer: bigint, offset: number, value: number): void {
-  const address = getWriteTarget(pointer, offset, value, 1)
-  const validated = requireIntegerNumber(value, 0, 255, 'a uint8')
+  const address = getWriteTarget(pointer, 1, offset, value)
+  const validated = requireIntegerNumber(value, 0, 0xff, 'a uint8')
   native.writeUint8(address, validated)
 }
 
 export function setInt16(pointer: bigint, offset: number, value: number): void {
-  const address = getWriteTarget(pointer, offset, value, 2)
-  const validated = requireIntegerNumber(value, -32768, 32767, 'an int16')
+  const address = getWriteTarget(pointer, 2, offset, value)
+  const validated = requireIntegerNumber(value, -0x8000, 0x7fff, 'an int16')
   native.writeInt16(address, validated)
 }
 
 export function setUint16(pointer: bigint, offset: number, value: number): void {
-  const address = getWriteTarget(pointer, offset, value, 2)
-  const validated = requireIntegerNumber(value, 0, 65535, 'a uint16')
+  const address = getWriteTarget(pointer, 2, offset, value)
+  const validated = requireIntegerNumber(value, 0, 0xffff, 'a uint16')
   native.writeUint16(address, validated)
 }
 
 export function setInt32(pointer: bigint, offset: number, value: number): void {
-  const address = getWriteTarget(pointer, offset, value, 4)
-  const validated = requireIntegerNumber(value, -2147483648, 2147483647, 'an int32')
+  const address = getWriteTarget(pointer, 4, offset, value)
+  const validated = requireIntegerNumber(value, -0x80000000, 0x7fffffff, 'an int32')
   native.writeInt32(address, validated)
 }
 
 export function setUint32(pointer: bigint, offset: number, value: number): void {
-  const address = getWriteTarget(pointer, offset, value, 4)
-  const validated = requireIntegerNumber(value, 0, 4294967295, 'a uint32')
+  const address = getWriteTarget(pointer, 4, offset, value)
+  const validated = requireIntegerNumber(value, 0, 0xffffffff, 'a uint32')
   native.writeUint32(address, validated)
 }
 
 export function setInt64(pointer: bigint, offset: number, value: bigint | number): void {
-  const address = getWriteTarget(pointer, offset, value, 8)
+  const address = getWriteTarget(pointer, 8, offset, value)
   const validated = requireInt64Value(value)
   native.writeInt64(address, validated)
 }
 
 export function setUint64(pointer: bigint, offset: number, value: bigint | number): void {
-  const address = getWriteTarget(pointer, offset, value, 8)
+  const address = getWriteTarget(pointer, 8, offset, value)
   const validated = requireUint64Value(value)
   native.writeUint64(address, validated)
 }
 
 export function setFloat32(pointer: bigint, offset: number, value: number): void {
-  const address = getWriteTarget(pointer, offset, value, 4)
+  const address = getWriteTarget(pointer, 4, offset, value)
   const validated = requireFloatValue(value, 'float')
   native.writeFloat32(address, validated)
 }
 
 export function setFloat64(pointer: bigint, offset: number, value: number): void {
-  const address = getWriteTarget(pointer, offset, value, 8)
+  const address = getWriteTarget(pointer, 8, offset, value)
   const validated = requireFloatValue(value, 'double')
   native.writeFloat64(address, validated)
 }
 
-export function toString(pointer: bigint): Nullable<string> {
+export function toString(pointer: bigint): string | null {
   const address = validatePointer(pointer, 'first argument')
   if (address === 0n) return null
   return native.readCString(address)
 }
 
-export function toBuffer(pointer: bigint, length: number, copy?: Nullable<boolean>): Buffer {
+export function toBuffer(pointer: bigint, length: number, copy?: boolean): NonSharedBuffer {
   const address = validatePointer(pointer, 'first argument')
   const byteLength = validateSize(length, 'length')
   if (address === 0n && byteLength > 0) {
@@ -333,18 +324,18 @@ export function toBuffer(pointer: bigint, length: number, copy?: Nullable<boolea
     throw ffiError('ERR_BUFFER_TOO_LARGE', 'Buffer is too large')
   }
   if (byteLength > 0xffffffff) {
-    throw ffiError('ERR_BUFFER_TOO_LARGE', 'Buffer is too large')
+    throw ffiError('ERR_MEMORY_ALLOCATION_FAILED', 'Failed to allocate memory')
   }
   if (copy !== undefined && typeof copy !== 'boolean') {
     throw invalidArgType('The copy argument must be a boolean')
   }
-  return native.bufferFromPointer(address, byteLength, copy !== false)
+  return native.bufferFromPointer(address, byteLength, copy !== false) as NonSharedBuffer
 }
 
 export function toArrayBuffer(
   pointer: bigint,
   length: number,
-  copy?: Nullable<boolean>,
+  copy?: boolean,
 ): ArrayBuffer {
   const address = validatePointer(pointer, 'first argument')
   const byteLength = validateSize(length, 'length')
@@ -358,7 +349,7 @@ export function toArrayBuffer(
     throw ffiError('ERR_BUFFER_TOO_LARGE', 'Buffer is too large')
   }
   if (byteLength > 0xffffffff) {
-    throw ffiError('ERR_BUFFER_TOO_LARGE', 'Buffer is too large')
+    throw ffiError('ERR_MEMORY_ALLOCATION_FAILED', 'Failed to allocate memory')
   }
   if (copy !== undefined && typeof copy !== 'boolean') {
     throw invalidArgType('The copy argument must be a boolean')
@@ -471,7 +462,7 @@ export function exportArrayBuffer(arrayBuffer: ArrayBuffer, pointer: bigint, len
 }
 
 export function exportArrayBufferView(
-  arrayBufferView: ArrayBufferView,
+  arrayBufferView: NodeJS.ArrayBufferView,
   pointer: bigint,
   length: number,
 ): void {
@@ -491,7 +482,7 @@ export function exportArrayBufferView(
   exportBytes(arrayBufferView, pointer, byteLength)
 }
 
-export function getRawPointer(source: Buffer | ArrayBuffer | ArrayBufferView): bigint {
+export function getRawPointer(source: ArrayBuffer | NodeJS.ArrayBufferView): bigint {
   if (utilTypes.isArrayBuffer(source)) {
     if (isDetachedArrayBuffer(source)) {
       throw invalidArgValue('ArrayBuffer is detached')
@@ -523,15 +514,14 @@ function emptyFunctions(): Record<string, never> {
   return Object.freeze(Object.create(null))
 }
 
-export function dlopen(path?: Nullable<string>): DlOpenResult
-export function dlopen<const T extends Definitions>(
-  path: Optional<Nullable<string>>,
-  definitions: T,
-): DlOpenResult<T>
+export function dlopen<const T extends FunctionDefinitions = {}>(
+  path: string | null,
+  definitions?: T,
+): DynamicLibraryResult<T>
 export function dlopen(
-  path?: Nullable<string>,
-  definitions?: Definitions,
-): DlOpenResult<Definitions> | DlOpenResult {
+  path: Nullable<string>,
+  definitions?: FunctionDefinitions,
+): DynamicLibraryResult<FunctionDefinitions> | DynamicLibraryResult<{}> {
   const lib = new DynamicLibrary(path)
   try {
     const functions = definitions === undefined ? emptyFunctions() : lib.getFunctions(definitions)

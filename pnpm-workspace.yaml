@@ -1,3 +1,5 @@
+verifyDepsBeforeRun: false
+
 packages:
   - benchmark
   - __test__
